@@ -1,6 +1,20 @@
 # Validação da versão 0.1.0
 
-## Testes executados fora do Unity
+## APK nativo verificado
+
+O [Unity 6000.0.62f1 compilou a revisão b6d8e2e](https://github.com/arthurkarger/Evergrove-unityport/actions/runs/50668506127) em 20/12/2026. A importação validou as 45 poses. O Editor compilou os scripts e os shaders do projeto para Android. O log incluiu avisos internos de truncamento de vetores no Light2D do URP. A aparência do resultado em Vulkan e OpenGL ES 3 precisa de validação no aparelho.
+
+| Verificação | Resultado |
+| --- | --- |
+| Pacote | com.arthurkarger.deepwyn · 0.1.0 · versionCode 1 |
+| Tamanho | 29.863.840 bytes |
+| Assinatura | APK Signature Scheme v2 verificado |
+| Arquitetura e runtime | arm64-v8a, libunity.so, libil2cpp.so, dados da cena e recursos do Deepwyn presentes |
+| SHA-256 do APK | `98edddc195a39022ae7cd33b2ed6a9075486c06b659a001a939d27786d01afef` |
+
+A cópia extraída do artefato foi conferida com o SHA-256 do APK registrado na build.
+
+## Testes preliminares executados fora do Unity
 
 | Verificação | Resultado |
 | --- | --- |
@@ -33,4 +47,4 @@ A arte ainda difere da referência. Os troncos têm recortes mais angulosos, a f
 3. Em builds de desenvolvimento, confira o Profiler no Android e no PC. Meça CPU, GPU, GC, memória de texturas, luzes e overdraw durante a travessia com chuva e na gruta. Repita os quatro perfis. A meta de 60 FPS no Galaxy S24 Ultra em Alto requer manter aproximadamente 16,67 ms por quadro em uso sustentado.
 4. Verifique Vulkan e OpenGL ES 3 em aparelho físico, a orientação horizontal, a área segura, os três toques, o áudio e a recuperação após minimizar. Teste no PC com taxas de atualização e proporções distintas.
 
-O Editor, o Profiler, as builds e o aparelho físico não foram executados neste ambiente. Não há resultado medido de FPS.
+A compilação Android foi concluída no GitHub Actions. Ainda faltam a execução em aparelho, o Profiler e as builds de PC. Não há resultado medido de FPS.

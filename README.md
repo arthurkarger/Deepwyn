@@ -2,9 +2,14 @@
 
 Da casa à gruta, o caminho segue para a direita pela margem do lago. A cena é contínua. O relógio dá uma volta em quatro minutos. O lugar muda com o vento, a luz e a chuva.
 
+**Android ARM64 · Unity 6 · IL2CPP**
+[Baixar o pacote com Deepwyn.apk](https://github.com/arthurkarger/Evergrove-unityport/actions/runs/50668506127/artifacts/17383209425) · [Build verificada](https://github.com/arthurkarger/Evergrove-unityport/actions/runs/50668506127) · [Código da versão compilada](https://github.com/arthurkarger/Deepwyn/commit/b6d8e2e07b7e3783b60f189fa61f0071550fc2d6)
+
+O GitHub entrega um ZIP. Extraia Deepwyn.apk e abra o arquivo no Android. O artefato do Actions é temporário. Esta é uma versão de teste com assinatura de desenvolvimento. O pacote foi compilado e verificado, mas ainda precisa ser testado em aparelho físico.
+
 ![Casa ao entardecer, noite com chuva, lago ao amanhecer, floresta, entrada da gruta e cristais](Docs/Preview.png)
 
-Capturas da prévia em Chromium. A versão Unity usa os mesmos desenhos e o mesmo mapa, com física, câmera e renderização próprias. A compilação e as capturas do Unity ainda precisam de validação no Editor.
+Capturas da prévia em Chromium. A versão Unity usa os mesmos desenhos e o mesmo mapa, com física, câmera e renderização próprias. As capturas nativas ainda precisam de validação.
 
 ## Abrir no Unity
 
@@ -33,6 +38,10 @@ Instale o suporte à plataforma de destino pelo Unity Hub. Para Android, inclua 
 ```
 
 As saídas ficam em **Builds/Android**, **Builds/Windows** ou **Builds/Linux**. Android usa ARM64 e IL2CPP. O pacote destina-se a testes locais. Não há chaves de publicação no projeto.
+
+## Compilação pelo GitHub Actions
+
+O [fluxo exclusivo do Deepwyn](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) usa o ambiente de compilação do Evergrove-unityport. O código e os recursos do jogo ficam neste repositório. O campo `ref` da etapa de checkout fixa a revisão do Deepwyn. Uma nova execução manual recompila essa mesma revisão. Para compilar outras mudanças, atualize a revisão do checkout para o commit desejado. O fluxo verifica assinatura, identificador, arquivos do Unity e IL2CPP antes de disponibilizar o APK.
 
 ## Prévia independente
 
