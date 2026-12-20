@@ -24,6 +24,7 @@ jump:[[-2,2,4,5,4,0,-1,5,-4,0,-3,11,6,13,1,0],[1,1,4,9,3,3,-1,6,-5,1,-5,13,6,17,
 fall:[[1,0,4,8,4,2,-2,6,-4,1,-6,17,7,18,-1,1],[1,0,3,7,4,1,-2,7,-4,2,-6,18,7,17,-2,1],[1,0,3,7,4,1,-2,6,-4,2,-6,19,6,17,-1,1]],
 land:[[0,1,3,6,4,0,-1,6,-3,0,-4,12,6,12,-1,1],[-3,3,4,4,4,0,0,4,-3,0,0,7,7,7,0,1],[-2,2,4,5,3,0,0,5,-3,0,0,8,6,9,1,-1],idle],
 turn:[[0,-1,1,6,3,0,-2,6,-3,0,-3,11,4,11,0,0],[-1,0,2,6,3,0,-2,6,-3,0,-4,10,4,10,1,0],[-1,1,2,5,3,0,-2,6,-3,0,-3,11,4,11,1,0],idle]};
+let trim=new Pix(32*12,32*7);
 let sheet=new Pix(32*12,32*7),meta=[];
 for(let [row,[name,frames]] of Object.entries(Object.entries(clips))){
  meta.push({name,row:+row,count:frames.length,fps:[5,13,20,14,9,22,26][row]});
@@ -44,5 +45,12 @@ for(let [row,[name,frames]] of Object.entries(Object.entries(clips))){
  if(front)B(x-1,y+4,2,1,ink);
  B(x-3,y+4,4,4,'492331');B(x-2,y+6,6,3,'703428');B(x-1,y+9,3,1,'90432a');B(x-4,y+6+hair,3,1,'542735');B(x-3,y+3,2,2,'512a2e');B(x+1,y+5,1,2,'72332a');B(x+3,y+6,2,1,'ac4f28');B(x-1,y+8,5,1,'b4572b');B(x+1,y+8,2,1,'ffb74e');B(x-3,y+7,3,1,'9c4627');B(x-1,y+4,1,1,skin);
  sheet.paste(p,n*32,row*32)
+ // Separate embroidery and hardware pass, leaving the original silhouette intact.
+ p=new Pix(32,32);
+ B(t-1,s+5,1,1,'f0ab5d');B(t,s+2,2,1,'97452b');B(t+1,s+4,1,1,'eeba63');
+ B(x+1,y+1,2,1,'f7994e');B(x-2,y+6,2,1,'803526');
+ B(x-1,y+7,1,1,'d46d33');B(x,y+4,1,1,'eaa76b');
+ B(1,hip,1,1,'cc8448');B(3,hip+2,1,1,'ce8e46');B(c,d+2,1,1,'d18a51');
+ trim.paste(p,n*32,row*32)
  }) }
-sheet.save('Explorer');module.exports=meta;
+trim.save('TTrim');sheet.save('Explorer');module.exports=meta;
