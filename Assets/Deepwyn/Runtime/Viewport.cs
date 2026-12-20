@@ -17,7 +17,8 @@ namespace Deepwyn
         int width,height;
         bool indoors;
         int Resolution=>indoors?164:settings.height/2*2;
-        float look;
+        float look,shake;
+        public void Impact()=>shake=.07f;
         Vector2 follow=new Vector2(286,48);
         const int OutputLayer=5;
         const float P=16;
@@ -87,14 +88,18 @@ namespace Deepwyn
             float dx=x-follow.x;
             float target=x-Mathf.Clamp(dx,-19,19);
             float margin=size.x*.5f;
-            follow.x=Mathf.Clamp(Mathf.Lerp(follow.x,target,1-Mathf.Exp(-dt*5.7f)),Town.West+margin,2112-margin);
+            follow.x=Mathf.Clamp(Mathf.Lerp(follow.x,target,1-Mathf.Exp(-dt*5.7f)),Town.West+margin,MineGrid.Right-margin);
             float y=map.Height(pos.x)+size.y*.167f+Mathf.Max(0,pos.y-map.Height(pos.x)-27)*.2f;
-            follow.y=Mathf.Lerp(follow.y,y,1-Mathf.Exp(-dt*3.2f));
+            if(pos.x>=MineGrid.Left-3){
+                y=Mathf.Max(MineGrid.Bottom+size.y*.5f,pos.y+size.y*.086f);
+                follow.y=Mathf.Clamp(Mathf.Lerp(follow.y,y,1-Mathf.Exp(-dt*8)),pos.y-size.y*.28f,pos.y+size.y*.28f);
+            }else follow.y=Mathf.Lerp(follow.y,y,1-Mathf.Exp(-dt*3.2f));
             if(indoors){
                 float range=Mathf.Max(0,132-margin);
                 follow=new Vector2(Mathf.Clamp(pos.x,Town.InteriorX-range,Town.InteriorX+range),34);
             }
             center=new Vector2(Mathf.Round(follow.x),Mathf.Round(follow.y));
+            if(shake>0){center+=Vector2.up*(shake>.035f?1:-1);shake-=dt;}
             rig.transform.position=new Vector3(center.x/P,center.y/P,-10);
             backdrop.position=center/P;
         }

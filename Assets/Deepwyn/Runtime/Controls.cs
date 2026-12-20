@@ -8,6 +8,7 @@ namespace Deepwyn
 {
     public sealed class Controls : MonoBehaviour
     {
+        public SatchelHud hud;
         public bool mobile, run, hold, pressed,actionVisible,interact;
         public float axis;
         public System.Action<int> option;
@@ -18,7 +19,7 @@ namespace Deepwyn
         GUIStyle glyph;
         void OnEnable() => EnhancedTouchSupport.Enable();
         void OnDisable() => EnhancedTouchSupport.Disable();
-        void OnApplicationFocus(bool focused) { if (!focused) {stick=leap=sprint=-1; pressed=hold=run=false;axis=0;} }
+        void OnApplicationFocus(bool focused) { if (!focused) {hud?.ResetTouches(); stick=leap=sprint=-1; pressed=hold=run=false;axis=0;} }
         void Awake()
         {
             ring=new Texture2D(80,80,TextureFormat.RGBA32,false);
@@ -37,6 +38,8 @@ namespace Deepwyn
         }
         public void Poll()
         {
+            hud.Poll();
+            if(hud.Open){stick=leap=sprint=-1;axis=0;run=hold=pressed=interact=false;return;}
             var k=Keyboard.current;interact=k!=null&&k.eKey.wasPressedThisFrame;
             axis=0;run=false;hold=false;
             if(k!=null) {
@@ -46,10 +49,10 @@ namespace Deepwyn
                 pressed|=k.spaceKey.wasPressedThisFrame;
                 if(k.rKey.wasPressedThisFrame) option(4);
                 if(k.tKey.wasPressedThisFrame) option(5);
-                if(k.digit1Key.wasPressedThisFrame) option(0);
-                if(k.digit2Key.wasPressedThisFrame) option(1);
-                if(k.digit3Key.wasPressedThisFrame) option(2);
-                if(k.digit4Key.wasPressedThisFrame) option(3);
+                if(k.f1Key.wasPressedThisFrame) option(0);
+                if(k.f2Key.wasPressedThisFrame) option(1);
+                if(k.f3Key.wasPressedThisFrame) option(2);
+                if(k.f4Key.wasPressedThisFrame) option(3);
             }
             if(!mobile)return;
             var safe=Screen.safeArea; radius=Mathf.Min(safe.height,safe.width*.6f)*.092f;
@@ -64,6 +67,7 @@ namespace Deepwyn
                     continue;
                 }
                 if(f.phase==Phase.Began){
+                    if(hud.Consumes(p))continue;
                     if(actionVisible&&ActionRect().Contains(p)){interact=true;continue;}
                     if(p.x<safe.center.x && stick<0){stick=id;center=p;}
                     else if(Vector2.Distance(p,jumpButton)<radius*1.28f && leap<0){leap=id;pressed=true;}
@@ -87,7 +91,7 @@ namespace Deepwyn
         }
         void OnGUI()
         {
-            if(!mobile||Event.current.type!=EventType.Repaint)return;
+            if(!mobile||hud==null||hud.Open||Event.current.type!=EventType.Repaint)return;
             var c=stick>=0?center:Screen.safeArea.min+new Vector2(2,1.8f)*radius;
             Circle(c,radius,stick>=0,null);Circle(c+(stick>=0?knob:Vector2.zero),radius*.38f,true,null);
             Circle(jumpButton,radius,leap>=0,"↑");Circle(runButton,radius*.82f,sprint>=0,"»");

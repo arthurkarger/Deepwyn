@@ -62,6 +62,7 @@ namespace Deepwyn
             Changing=true;opening=false;
             return true;
         }
+        public void Restore(int room){Room=Door=room;}
         public bool Advance(float dt)
         {
             if(!Changing)return false;
@@ -161,6 +162,7 @@ namespace Deepwyn
             }
         }
         public static Vector2 Entrance(Town.Door d,Valley map)=>new Vector2(d.door,map.Height(d.door)+.6f);
+        public void RestoreRoom(int room){passage.Restore(room);SwapRoom();}
         void SwapRoom()
         {
             // Only one room exists at any time. Its own physics lives outside the valley bounds.
@@ -218,6 +220,7 @@ namespace Deepwyn
         }
         void Interact(float dt)
         {
+            if(!passage.Changing&&depths.UI.Open){input.actionVisible=false;door=-1;return;}
             if(!passage.Changing){
                 door=Inside?Room:City.Near(Player.Pixel,Map);
                 input.actionVisible=door>=0;
@@ -232,6 +235,7 @@ namespace Deepwyn
         void OnGUI()
         {
             float fade=passage.Fade;
+            if(depths!=null&&Event.current.type==EventType.Repaint&&!passage.Changing)depths.UI.Draw();
             if(!veil||Event.current.type!=EventType.Repaint)return;
             int old=GUI.depth;GUI.depth=-20;
             if(!passage.Changing&&door>=0){

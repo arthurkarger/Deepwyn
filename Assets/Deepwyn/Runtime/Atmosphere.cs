@@ -58,6 +58,8 @@ namespace Deepwyn
             var e=new ParticleSystem.EmitParams{position=new Vector3(x/16,y/16,0)};
             ps.Emit(e,1);
         }
+        public void Smolder(float x,float y){Emit(smoke,x,y);Emit(cinders,x,y);}
+        public void Impact(float x,float y){for(int i=0;i<3;i++)Emit(dust,x+Random.Range(-5,6),y+Random.Range(-5,6));}
         public void ClearWeather()
         {
             leaves.Clear();dust.Clear();drops.Clear();smoke.Clear();fireflies.Clear();cinders.Clear();
@@ -73,7 +75,7 @@ namespace Deepwyn
                 float x=c.x+Random.Range(-w*.5f,w*.5f);
                 bool outside=x<1500;
                 if(outside&&Random.value<.1f*q*scene.Wind)Emit(leaves,x,c.y+Random.Range(17,106));
-                if(Random.value<q*.35f)Emit(dust,x,scene.Map.Height(x)+Random.Range(3, outside?22:132));
+                if(Random.value<q*.35f)Emit(dust,x,x>=MineGrid.Left?c.y+Random.Range(-120,120):scene.Map.Height(x)+Random.Range(3, outside?22:132));
                 if(outside&&Random.value<q*.27f*(1-scene.Light))Emit(fireflies,x,Random.Range(9,59));
                 if(Mathf.Abs(c.x-284)<w*.5f+31&&Random.value<.15f*q)Emit(smoke,284,95);
                 if(c.x<w*.5f){

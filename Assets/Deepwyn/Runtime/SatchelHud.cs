@@ -1,0 +1,261 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Touch=UnityEngine.InputSystem.EnhancedTouch.Touch;
+using Phase=UnityEngine.InputSystem.TouchPhase;
+
+namespace Deepwyn
+{
+    public sealed class SatchelHud
+    {
+        const string Art="Deepwyn/Art/";
+        readonly Texture2D icons=Resources.Load<Texture2D>(Art+"DItems"),
+            wood=Resources.Load<Texture2D>(Art+"DPanel"),slot=Resources.Load<Texture2D>(Art+"DSlot"),
+            button=Resources.Load<Texture2D>(Art+"DButton");
+        readonly Expedition game;
+        readonly ValleyScene world;
+        readonly Satchel bag;
+        readonly bool mobile;
+        static readonly Color gold=new(1,.77f,.37f),paper=new(1,.913f,.72f);
+        readonly string[] counts=new string[100];
+        int focus,drag=-1,dragId=-1,mineId=-1,aimId=-1;
+        bool split,trash,dragging,hasAim;
+        float fade,unit,openedAt,noticeTime;
+        Vector2 origin,last,start,worldAim;
+        string notice="";
+        GUIStyle font;
+        Rect bar,pack,mine,torch,service,safe;
+        public bool Open {get;private set;}
+        public bool Dig {get;private set;}
+        public bool Place {get;private set;}
+        public bool ButtonAim {get;private set;}
+        public Vector2 Aim=>hasAim?worldAim:world.Player.Pixel+new Vector2(27*world.Player.Facing,10);
+        bool AtMine=>!world.Inside&&world.Player.Pixel.x>MineGrid.Left-64;
+        public SatchelHud(Expedition owner,ValleyScene scene,Satchel items,bool touch)
+        {
+            game=owner;world=scene;bag=items;mobile=touch;
+            for(int i=0;i<100;i++)counts[i]=i.ToString();
+        }
+        public void Message(string msg){notice=msg;noticeTime=Time.time+2.1f;}
+        public void ResetTouches(){mineId=dragId=aimId=drag=-1;Dig=Place=hasAim=false;}
+        void Toggle()
+        {
+            Open=!Open;focus=bag.Selected;split=trash=dragging=false;
+            ResetTouches();openedAt=Time.time;game.Sound("satchel");
+        }
+        void Select(int index)
+        {
+            if(bag.Selected!=index)game.Sound("shift");
+            bag.Selected=index;focus=index;
+        }
+        static Vector2 GUIPos(Vector2 p)=>new(p.x,Screen.height-p.y);
+        Rect Panel(float x,float y,float w,float h)=>new(origin.x+x*unit,origin.y+y*unit,w*unit,h*unit);
+        Rect Slot(int i)=>Panel(11+27*(i%5),30+27*(i/5),26,26);
+        Rect Action(int i)=>Panel(153,85+i*18,80,17);
+        Rect Quick(int i)=>new(bar.x+i*bar.height,bar.y,bar.height,bar.height);
+        Rect Close=>Panel(220,6,17,17);
+        Rect Return=>Panel(11,139,133,15);
+        Rect Vibrate=>Panel(153,139,80,15);
+        void Layout()
+        {
+            var area=Screen.safeArea;
+            safe=new Rect(area.x,Screen.height-area.yMax,area.width,area.height);
+            float h=safe.height,b=Mathf.Clamp(h*.081f,30,94);
+            bar=new Rect(safe.center.x-2.5f*b,safe.y+h*.019f,b*5,b);
+            pack=new Rect(safe.xMax-1.5f*b,safe.y+h*.02f,1.18f*b,1.18f*b);
+            float s=.117f*h;
+            mine=new Rect(safe.xMax-1.6f*s,safe.yMax-3.78f*s,s,s);
+            torch=new Rect(safe.xMax-2.84f*s,safe.yMax-3.78f*s,s,s);
+            service=new Rect(safe.center.x-h*.197f,safe.yMax-h*.335f,h*.394f,h*.09f);
+            unit=Mathf.Min(h*.85f/158,safe.width*.94f/244);
+            origin=safe.center-new Vector2(122,79)*unit+Vector2.down*(1-fade)*h*.025f;
+        }
+        void Down(Vector2 p,int id,bool right)
+        {
+            if(Open){
+                if(dragId>=0)return;
+                if(Close.Contains(p)){Toggle();return;}
+                if(Return.Contains(p)&&AtMine){Toggle();game.Return();return;}
+                if(Vibrate.Contains(p)&&mobile){world.Settings.haptics=!world.Settings.haptics;game.Sound("shift");return;}
+                for(int i=0;i<20;i++)if(Slot(i).Contains(p)){
+                    if(split&&focus!=i){
+                        if(bag.Move(focus,i,true)){game.Sound("shift");focus=i;split=false;}
+                        else Message("Escolha um espaço vazio ou compatível");
+                        return;
+                    }
+                    focus=drag=i;dragId=id;start=last=p;dragging=false;trash=false;
+                    split=right&&bag.Slots[i].count>1;return;
+                }
+                var s=bag.Slots[focus];
+                if(s.id==0)return;
+                if(Action(0).Contains(p)){
+                    focus=bag.Equip(focus);game.Sound("shift");split=trash=false;
+                }else if(Action(1).Contains(p)&&s.count>1){split=!split;trash=false;}
+                else if(Action(2).Contains(p)&&s.id!=Satchel.Pick){
+                    if(trash){game.Discard(focus);trash=false;}else trash=true;
+                    split=false;
+                }
+                return;
+            }
+            if(pack.Contains(p)){Toggle();return;}
+            if(world.Room==1&&service.Contains(p)){game.Service();return;}
+            for(int i=0;i<5;i++)if(Quick(i).Contains(p)){Select(i);return;}
+            if(!AtMine)return;
+            if(mobile&&mine.Contains(p)){mineId=id;Dig=true;ButtonAim=true;return;}
+            if(mobile&&torch.Contains(p)){Place=true;ButtonAim=true;return;}
+            if(mobile&&!AimArea(p))return;
+            if(mobile&&aimId>=0)return;
+            if(!mobile&&right){Place=true;return;}
+            aimId=id;worldAim=ScreenToWorld(p);hasAim=true;
+            if(bag.Equipped.id==Satchel.Torch)Place=true;
+            else Dig=true;
+        }
+        void Move(Vector2 p,int id)
+        {
+            if(id==dragId&&drag>=0){
+                last=p;dragging|=(p-start).sqrMagnitude>unit*unit*16;
+            }
+            if(id==aimId&&mobile){worldAim=ScreenToWorld(p);hasAim=true;}
+        }
+        void Up(Vector2 p,int id,bool cancel)
+        {
+            if(dragId==id){
+                if(drag>=0&&dragging&&!cancel){
+                    for(int i=0;i<20;i++)if(Slot(i).Contains(p)&&bag.Move(drag,i,split)){
+                        focus=i;game.Sound("shift");break;
+                    }
+                    split=trash=false;
+                }
+                dragId=drag=-1;dragging=false;
+            }
+            if(aimId==id)aimId=-1;
+            if(mineId==id)mineId=-1;
+        }
+        Vector2 ScreenToWorld(Vector2 p)
+        {
+            var v=world.View;
+            var offset=new Vector2(p.x-Screen.width*.5f,Screen.height*.5f-p.y);
+            return v.center+offset*Mathf.Max(v.size.x/Screen.width,v.size.y/Screen.height);
+        }
+        bool AimArea(Vector2 p)
+        {
+            if(p.y>safe.yMax-safe.height*.29f)return false;
+            return p.x>safe.center.x||Mathf.Abs(ScreenToWorld(p).x-world.Player.Pixel.x)<82;
+        }
+        public bool Consumes(Vector2 screen)
+        {
+            var p=GUIPos(screen);
+            return Open||Time.time-openedAt<.06f||bar.Contains(p)||pack.Contains(p)||world.Room==1&&service.Contains(p)
+                ||AtMine&&(mine.Contains(p)||torch.Contains(p)||AimArea(p));
+        }
+        public void Poll()
+        {
+            fade=Mathf.MoveTowards(fade,Open?1:0,Time.unscaledDeltaTime*8);Layout();
+            Dig=Place=ButtonAim=false;
+            var k=Keyboard.current;
+            if(k!=null){
+                if(k.tabKey.wasPressedThisFrame||Open&&k.escapeKey.wasPressedThisFrame)Toggle();
+                if(!Open){
+                    if(k.digit1Key.wasPressedThisFrame)Select(0);
+                    if(k.digit2Key.wasPressedThisFrame)Select(1);
+                    if(k.digit3Key.wasPressedThisFrame)Select(2);
+                    if(k.digit4Key.wasPressedThisFrame)Select(3);
+                    if(k.digit5Key.wasPressedThisFrame)Select(4);
+                }
+            }
+            if(!mobile){
+                var m=Mouse.current;if(m==null)return;
+                var p=GUIPos(m.position.ReadValue());worldAim=ScreenToWorld(p);hasAim=true;
+                if(m.leftButton.wasPressedThisFrame||m.rightButton.wasPressedThisFrame)Down(p,0,m.rightButton.wasPressedThisFrame);
+                Move(p,0);
+                if(m.leftButton.wasReleasedThisFrame||m.rightButton.wasReleasedThisFrame)Up(p,0,false);
+            }else{
+                if(hasAim&&(worldAim-world.Player.Pixel).sqrMagnitude>92*92)hasAim=false;
+                foreach(var t in Touch.activeTouches){
+                    var p=GUIPos(t.screenPosition);
+                    if(t.phase==Phase.Began)Down(p,t.touchId,false);
+                    else if(t.phase==Phase.Ended||t.phase==Phase.Canceled)Up(p,t.touchId,t.phase==Phase.Canceled);
+                    else Move(p,t.touchId);
+                }
+            }
+            ButtonAim|=mineId>=0;
+            Dig|=mineId>=0||aimId>=0&&bag.Equipped.id==Satchel.Pick;
+            if(Open)Dig=Place=false;
+        }
+        void Text(Rect r,string label,float height,Color color,TextAnchor anchor=TextAnchor.MiddleCenter,bool wrap=false)
+        {
+            if(font==null)font=new GUIStyle(GUI.skin.label){padding=new RectOffset(0,0,0,0)};
+            font.fontSize=Mathf.RoundToInt(height);font.alignment=anchor;font.wordWrap=wrap;
+            GUI.contentColor=color;GUI.Label(r,label,font);GUI.contentColor=Color.white;
+        }
+        static Rect Inset(Rect r,float portion)
+        {
+            float x=r.width*portion;return new Rect(r.x+x,r.y+x,r.width-2*x,r.height-2*x);
+        }
+        void Icon(Rect r,int i)=>GUI.DrawTextureWithTexCoords(r,icons,new Rect(i/14f,0,1/14f,1));
+        void Cell(Rect r,int index,bool selected)
+        {
+            var s=bag.Slots[index];float w=r.width;
+            if(selected){
+                GUI.color=gold;GUI.DrawTexture(Inset(r,-.035f),Texture2D.whiteTexture);GUI.color=Color.white;
+            }
+            GUI.DrawTexture(r,slot);
+            if(s.id==0)return;
+            Icon(Inset(r,.1f),s.id);
+            if(s.count>1){
+                var label=new Rect(r.x+.42f*w,r.y+.55f*w,w*.49f,w*.34f);
+                GUI.color=new Color(.06f,.04f,.08f,.9f);GUI.DrawTexture(label,Texture2D.whiteTexture);GUI.color=Color.white;
+                Text(label,counts[s.count],w*.275f,paper);
+            }
+            if(s.id==Satchel.Pick){
+                var meter=new Rect(r.x+w*.13f,r.y+w*.824f,w*.74f,w*.065f);
+                GUI.color=new Color(.46f,.11f,.11f);GUI.DrawTexture(meter,Texture2D.whiteTexture);
+                meter.width*=Mathf.Clamp01((float)s.wear/world.Settings.maxDurability);
+                GUI.color=new Color(.62f,.85f,.51f);GUI.DrawTexture(meter,Texture2D.whiteTexture);GUI.color=Color.white;
+            }
+        }
+        void Button(Rect rect,string label,bool enabled=true)
+        {
+            GUI.DrawTexture(rect,button);Text(rect,label,rect.height*.49f,enabled?paper:new Color(.54f,.46f,.42f));
+        }
+        public void Draw()
+        {
+            if(!Open){
+                for(int i=0;i<5;i++)Cell(Quick(i),i,bag.Selected==i);
+                GUI.DrawTexture(pack,slot);Icon(Inset(pack,.08f),11);
+                if(mobile&&AtMine){
+                    GUI.DrawTexture(mine,slot);Icon(Inset(mine,.1f),9);
+                    GUI.DrawTexture(torch,slot);Icon(Inset(torch,.1f),10);
+                }
+                if(world.Room==1)Button(service,"Repor kit");
+            }
+            if(fade>0||Open){
+                GUI.color=new Color(.035f,.022f,.065f,fade*.63f);GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
+                GUI.color=new Color(1,1,1,Mathf.Max(fade,.05f));
+                GUI.DrawTexture(Panel(0,0,244,158),wood);
+                Text(Panel(11,7,133,20),"MOCHILA",11*unit,gold);
+                Icon(Close,12);
+                for(int i=0;i<20;i++)Cell(Slot(i),i,i==focus);
+                var s=bag.Slots[focus];
+                Text(Panel(152,24,83,14),s.Info.Name,8.7f*unit,gold);
+                if(s.id!=0){
+                    string stats=s.id==9?s.wear+" / "+world.Settings.maxDurability:s.Info.Category+" × "+s.count;
+                    Text(Panel(152,38,83,11),stats,7.7f*unit,paper);
+                }
+                Text(Panel(152,49,83,35),split?"Escolha o destino da metade da pilha.":s.Info.Description,7.1f*unit,paper,TextAnchor.MiddleCenter,true);
+                Button(Action(0),focus<5?"Selecionar":"Na barra",s.id>0);
+                Button(Action(1),split?"Cancelar":"Dividir",s.count>1);
+                Button(Action(2),trash?"Confirmar?":"Descartar",s.id!=9&&s.id!=0);
+                if(AtMine)Button(Return,"Voltar à entrada");
+                else Text(Return,"Arraste para organizar",7.2f*unit,paper);
+                if(mobile)Button(Vibrate,world.Settings.haptics?"Vibrar · Sim":"Vibrar · Não");
+                if(dragging&&drag>=0)Icon(new Rect(last.x-13*unit,last.y-13*unit,26*unit,26*unit),bag.Slots[drag].id);
+                GUI.color=Color.white;
+            }
+            if(Time.time<noticeTime){
+                var r=new Rect(safe.center.x-safe.height*.39f,safe.y+safe.height*.12f,safe.height*.78f,safe.height*.069f);
+                GUI.color=new Color(.09f,.05f,.09f,.9f);GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;
+                Text(r,notice,r.height*.47f,paper);
+            }
+        }
+    }
+}

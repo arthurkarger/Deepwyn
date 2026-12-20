@@ -30,7 +30,7 @@ namespace Deepwyn.Editor
         {
             if(!Application.isBatchMode)EditorApplication.delayCall+=FirstOpen;
         }
-        static bool Ready()=>File.Exists(Prefab)&&AssetDatabase.LoadAllAssetsAtPath(Art+"TTrim.png").OfType<Sprite>().Count()==45;
+        static bool Ready()=>File.Exists(Prefab)&&AssetDatabase.LoadAllAssetsAtPath(Art+"DSwing.png").OfType<Sprite>().Count()==40;
         static void FirstOpen()
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode)return;
@@ -51,6 +51,10 @@ namespace Deepwyn.Editor
             obj=factory();AssetDatabase.CreateAsset(obj,path);return obj;
         }
         static Sprite ArtSprite(string id)=>Get<Sprite>(Art+id+".png");
+        static readonly Dictionary<string,(int width,int height,int columns,int rows)> Sheets=new(){
+            {"DSwing",(80,64,8,5)},{"DStone",(16,16,8,8)},{"DEdge",(24,24,16,6)},
+            {"DChip",(16,16,4,1)},{"DDrop",(12,12,11,1)},{"DFire",(16,24,6,1)},{"DRelief",(48,64,6,1)}
+        };
         static void ImportArt()
         {
             var clips=JsonUtility.FromJson<Valley>(File.ReadAllText(Data+"Valley.json")).clips;
@@ -58,7 +62,8 @@ namespace Deepwyn.Editor
             foreach(string file in files){
                 var imp=(TextureImporter)AssetImporter.GetAtPath(file);
                 string key=Path.GetFileNameWithoutExtension(file);
-                bool normal=key.EndsWith("_N"),sheet=key=="Explorer"||key=="TTrim";
+                bool mining=Sheets.TryGetValue(key,out var spec);
+                bool normal=key.EndsWith("_N"),sheet=mining||key=="Explorer"||key=="TTrim";
                 imp.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Sprite;
                 imp.maxTextureSize=4096;imp.filterMode=FilterMode.Point;imp.wrapMode=TextureWrapMode.Clamp;
                 imp.npotScale=TextureImporterNPOTScale.None;imp.mipmapEnabled=false;imp.anisoLevel=0;
@@ -80,7 +85,15 @@ namespace Deepwyn.Editor
                 dp.InitSpriteEditorDataProvider();
                 var old=dp.GetSpriteRects();
                 var frames=new List<SpriteRect>();
-                foreach(var clip in clips)for(int n=0;n<clip.count;n++){
+                if(mining){
+                    for(int row=0;row<spec.rows;row++)for(int col=0;col<spec.columns;col++){
+                        string id=key+"_"+(row*spec.columns+col);
+                        var before=Array.Find(old,a=>a.name==id);
+                        var pivot=new Vector2(.5f,key=="DFire"?0:key=="DSwing"?.25f:.5f);
+                        frames.Add(new SpriteRect{name=id,rect=new Rect(col*spec.width,(spec.rows-1-row)*spec.height,spec.width,spec.height),
+                            alignment=SpriteAlignment.Custom,pivot=pivot,spriteID=before==null?GUID.Generate():before.spriteID});
+                    }
+                }else foreach(var clip in clips)for(int n=0;n<clip.count;n++){
                     string id=(key=="TTrim"?"trim_":"")+clip.name+"_"+n;
                     var prior=Array.Find(old,a=>a.name==id);
                     frames.Add(new SpriteRect{name=id,rect=new Rect(n*32,(6-clip.row)*32,32,32),
@@ -98,7 +111,7 @@ namespace Deepwyn.Editor
             var platform=atlas.GetPlatformSettings("DefaultTexturePlatform");
             platform.textureCompression=TextureImporterCompression.Uncompressed;atlas.SetPlatformSettings(platform);
             var existing=atlas.GetPackables();if(existing.Length>0)atlas.Remove(existing);
-            atlas.Add(new[]{"Explorer","TTrim","TGarden","TCart","TCrates","TBench","TLight","TMarket","TPot","TWell","TFringe0","TFringe1","TFringe2","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
+            atlas.Add(new[]{"DStone","DEdge","DSwing","DChip","DRelief","DFire","DDrop","Explorer","TTrim","TGarden","TCart","TCrates","TBench","TLight","TMarket","TPot","TWell","TFringe0","TFringe1","TFringe2","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
             EditorUtility.SetDirty(atlas);
         }
         static RuleTile MakeBedrock()
@@ -136,7 +149,7 @@ namespace Deepwyn.Editor
             var glow=Create("Ember.mat",()=>new Material(Get<Shader>(Data+"Shaders/Ember.shadergraph")));
             var rule=Create("Bedrock.asset",MakeBedrock);
             var light=LightPrefab();
-            var go=new GameObject("Deepwyn • The Medieval Town");
+            var go=new GameObject("Deepwyn • Into the Depths");
             try{
                 go.AddComponent<ValleyScene>().Bind(cfg,lit,flat,sway,glow,rule,light);
                 PrefabUtility.SaveAsPrefabAsset(go,Prefab);
@@ -172,8 +185,42 @@ namespace Deepwyn.Editor
             foreach(string id in new[]{"Ridge","Wilds","TSkyline"})ArtSprite(id);
             var trims=AssetDatabase.LoadAllAssetsAtPath(Art+"TTrim.png").OfType<Sprite>().Select(s=>s.name).ToHashSet();
             foreach(var pose in poses)if(!trims.Contains("trim_"+pose))throw new InvalidDataException("Seams "+pose);
+            foreach(var sheet in Sheets){
+                var sprites=AssetDatabase.LoadAllAssetsAtPath(Art+sheet.Key+".png").OfType<Sprite>().ToArray();
+                if(sprites.Length!=sheet.Value.columns*sheet.Value.rows)throw new InvalidDataException(sheet.Key);
+            }
+            foreach(string name in new[]{"earth","strike","metal","chime","crumble","gather","kindle","satchel","shift","snap"})
+                Get<AudioClip>(Data+"Audio/"+name+".ogg");
+            foreach(string name in new[]{"DeepLake","DPanel","DSlot","DButton","DItems","DMark"})ArtSprite(name);
             TownChecks.Run(city,map);
+            DepthChecks.Run(File.ReadAllText(Data+"Depths.txt"));
+            CheckDigCollision();
             Debug.Log("Deepwyn: imports OK, "+poses.Count+" poses.");
+        }
+        static void CheckDigCollision()
+        {
+            var go=new GameObject("Dig QA");
+            var tile=ScriptableObject.CreateInstance<Tile>();
+            try{
+                go.AddComponent<Grid>();go.transform.position=new Vector3(200,0,0);
+                var wall=new GameObject("Wall"){layer=8};
+                wall.transform.SetParent(go.transform,false);
+                var map=wall.AddComponent<Tilemap>();
+                tile.sprite=ArtSprite("Strata0");tile.colliderType=Tile.ColliderType.Grid;
+                map.SetTile(Vector3Int.zero,tile);map.SetTile(Vector3Int.right,tile);
+                var collider=MineTerrain.Collision(map);
+                bool Present(float x)=>Physics2D.Raycast(new Vector2(x,2),Vector2.down,3,1<<8).collider!=null;
+                void Sync(){
+                    collider.ProcessTilemapChanges();
+                    wall.GetComponent<CompositeCollider2D>().GenerateGeometry();
+                    Physics2D.SyncTransforms();
+                }
+                Sync();
+                if(!Present(200.5f))throw new InvalidDataException("No rock collider");
+                map.SetTile(Vector3Int.zero,null);Sync();
+                if(Present(200.5f)||!Present(201.5f))throw new InvalidDataException("Collision after dig");
+                Debug.Log("Deepwyn: Tilemap and composite collision before and after digging OK.");
+            }finally{Object.DestroyImmediate(go);Object.DestroyImmediate(tile);}
         }
         static void Build(BuildTarget target,string path)
         {

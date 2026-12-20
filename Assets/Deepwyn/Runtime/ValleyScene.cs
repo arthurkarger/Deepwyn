@@ -32,6 +32,7 @@ namespace Deepwyn
         readonly List<(Valley.Lantern data,Light2D light,SpriteRenderer halo)> lanterns=new();
         readonly Dictionary<string,Sprite> images=new();
         float age;
+        Expedition depths;
         public void Bind(Foundation config,Material lighting,Material unlit,Material wind,Material emission,RuleTile rocks,Light2D local)
         {profile=config;lit=lighting;flat=unlit;sway=wind;emissive=emission;strata=rocks;point=local;}
         SpriteRenderer Paint(string id,int order,Material mat,Transform parent=null)
@@ -47,12 +48,12 @@ namespace Deepwyn
         {
             var land=new GameObject("Continuous shore"){layer=8};
             var edge=land.AddComponent<EdgeCollider2D>();
-            var pts=new Vector2[map.ground.Length+2];
-            pts[0]=new Vector2(Town.West/P,10);pts[pts.Length-1]=new Vector2(132,10);
+            var pts=new Vector2[map.ground.Length+1];
+            pts[0]=new Vector2(Town.West/P,10);
             for(int i=0;i<map.ground.Length;i++)pts[i+1]=map.ground[i]/P;
             edge.points=pts;
             // Keep endpoints bounded on either side of the camera.
-            foreach(float x in new[]{Town.West/P+.125f,131.875f}) {
+            foreach(float x in new[]{Town.West/P+.125f}) {
                 var stop=land.AddComponent<BoxCollider2D>();stop.offset=new Vector2(x,0);stop.size=new Vector2(.25f,24);
             }
             return land;
@@ -100,6 +101,9 @@ namespace Deepwyn
             }
             fx=gameObject.AddComponent<Atmosphere>();fx.Init(this);
             sounds=gameObject.AddComponent<Soundscape>();sounds.Init(this);
+            depths=new Expedition(this,input,outside.transform,lit,flat,point,fx);
+            input.hud=depths.UI;
+            depths.Restore();
         }
         public void Options(int key)
         {
@@ -110,7 +114,8 @@ namespace Deepwyn
         void Update()
         {
             float dt=Time.deltaTime;age+=dt;
-            input.Poll();Interact(dt);Player.Sample();Player.Animate(dt);View.Track(Player,Map,dt);
+            input.Poll();Interact(dt);
+            depths.Tick(dt,passage.Changing);Player.Sample();Player.Animate(dt);View.Track(Player,Map,dt);
             Hour=Mathf.Repeat(Hour+dt/Settings.daySeconds,1);
             Light=Settings.daylight.Evaluate(Hour);
             Cave=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1470,1680,Player.Pixel.x));
@@ -118,7 +123,7 @@ namespace Deepwyn
             Rain=Mathf.MoveTowards(Rain,RainOverride>=0?RainOverride:Mathf.Max(Settings.rain,weather),dt*.38f);
             Wind=Settings.wind.Evaluate(Mathf.Repeat(age*.079f,1))+Rain*.6f;
             Shader.SetGlobalFloat("_Breeze",Wind*1.35f);
-            if(Inside)IndoorLight();else{Sky();LightSources();fx.Tick(dt);}sounds.Tick(dt);
+            if(Inside)IndoorLight();else{Sky();LightSources();fx.Tick(dt);}depths.DrawWorld(age);sounds.Tick(dt,depths.FireGain);
         }
         void Sky()
         {
@@ -163,7 +168,7 @@ namespace Deepwyn
         }
         void LightSources()
         {
-            int q=(int)Settings.quality,budget=1+q*2,shadows=q==3?2:q==2?1:0;
+            int q=(int)Settings.quality,budget=View.center.x>MineGrid.Left+80?0:1+q*2,shadows=q==3?2:q==2?1:0;
             // Give the nearest sources the active shadow and light slots.
             for(int i=0;i<budget;i++){
                 int best=i;
@@ -187,6 +192,8 @@ namespace Deepwyn
                 l.shadowsEnabled=!quartz&&shadows-->0;l.shadowIntensity=.34f+.31f*(1-Light);
             }
         }
-        void OnDestroy(){if(cloth)Destroy(cloth);if(Settings)Destroy(Settings);}
+        void OnApplicationPause(bool paused){if(paused)depths?.Flush();}
+        void OnApplicationQuit()=>depths?.Flush();
+        void OnDestroy(){depths?.Dispose();if(cloth)Destroy(cloth);if(Settings)Destroy(Settings);}
     }
 }

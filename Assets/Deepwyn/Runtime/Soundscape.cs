@@ -35,7 +35,7 @@ namespace Deepwyn
             channels[channel].panStereo=Mathf.Clamp(delta/250,-.86f,.86f);
             return Mathf.SmoothStep(1,0,Mathf.Abs(delta)/reach);
         }
-        public void Tick(float dt)
+        public void Tick(float dt,float torchGain)
         {
             float x=scene.Player.Pixel.x;
             bool inside=scene.Inside;
@@ -49,7 +49,7 @@ namespace Deepwyn
             Mix(5,scene.Rain*(inside?.065f:.45f-.36f*scene.Cave),dt);Mix(6,scene.Cave*.6f,dt);
             Mix(17,inside?.47f:0,dt);
             float flame=inside?Town.InteriorX+(scene.Room==0?104:54):Mathf.Abs(x+1154)<Mathf.Abs(x+1790)?-1154:-1790;
-            Mix(12,Local(12,flame,inside?330:154)*(scene.Room==1?.18f:.48f),dt);
+            Mix(12,Mathf.Max(torchGain*.3f,Local(12,flame,inside?330:154)*(scene.Room==1?.18f:.48f)),dt);
             float flag=x< -3910?-4900:x< -2540?-2750:x< -1270?-2194:-490;
             Mix(13,Local(13,flag,410)*scene.Wind*.42f,dt);
             Mix(16,Local(16,x< -1150?-2072:-286,274)*.46f,dt);

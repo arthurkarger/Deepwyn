@@ -12,6 +12,10 @@ namespace Deepwyn
         readonly RaycastHit2D[] hits=new RaycastHit2D[5];
         SpriteRenderer view,shadow,embroidery;
         public bool Locked {get;set;}
+        public int Facing=>face;
+        public int Swing=-1;
+        public bool SwingLeft;
+        Sprite[] swings;
         bool indoors;
         Sprite[][] frames,trim;
         Valley.Cycle[] clips;
@@ -24,6 +28,7 @@ namespace Deepwyn
         public Vector2 Pixel => (Vector2)transform.position*P;
         public void Init(Foundation config,Controls controls,Valley map,Material material)
         {
+            swings=MineTerrain.Frames("DSwing",40);
             cfg=config;input=controls;route=map;
             body=gameObject.AddComponent<Rigidbody2D>();
             body.freezeRotation=true;body.gravityScale=0;
@@ -97,6 +102,9 @@ namespace Deepwyn
             var pos=Pixel;
             view.transform.position=new Vector3(Mathf.Round(pos.x),Mathf.Round(pos.y),0)/P;
             shadow.transform.position=new Vector3(Mathf.Round(pos.x),Mathf.Round(indoors?0:route.Height(pos.x))-3,0)/P;
+            shadow.enabled=pos.x<MineGrid.Left;
+            embroidery.enabled=Swing<0;
+            if(Swing>=0){view.sprite=swings[Swing];view.flipX=SwingLeft;face=SwingLeft?-1:1;lastX=pos.x;return;}
             if(Mathf.Abs(input.axis)>.2f&&input.axis*face<0){face=-face;turnTime=.135f;}
             landTime-=dt;turnTime-=dt;
             float speed=Mathf.Abs(Speed);
