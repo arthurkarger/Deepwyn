@@ -3,10 +3,15 @@ const {Pix,dir,r,ir,pick,mix}=require('./Pixels.cjs'),fs=require('fs'),{PNG}=req
 const ground=[[-5120,2],[-4966,2],[-4900,9],[-4640,9],[-4582,3],[-4300,3],[-4248,10],[-3880,10],[-3824,6],[-3410,6],[-3350,14],[-3170,14],[-3100,20],[-2540,20],[-2482,11],[-1720,11],[-1656,5],[-1380,5],[-1335,1],[-672,1],[-586,8],[-390,8],[-340,8],[-208,8],[-162,8],[-114,3],[-40,8]].map(([x,y])=>({x,y}));
 const heights=[...ground,...JSON.parse(fs.readFileSync(dir+'Valley.json')).ground];
 function height(x){let i=heights.findIndex(e=>e.x>x);if(i<1)return 2;let a=heights[i-1],b=heights[i];return Math.round(a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x))}
-const objects=[],lights=[],smoke=[],rooms=[
- {label:'Casa',facade:'THome',art:'TInsideHome',x:-810,door:-823,exit:-11},
- {label:'Loja',facade:'TOutfit',art:'TInsideOutfit',x:-1034,door:-1066,exit:15}
+const objects=[],lights=[],smoke=[];
+// Each kit links a facade and room. The offsets are local to the facade's bottom centre.
+// A different facade can have its own door, window light and chimney positions.
+const family=[
+ {label:'Casa',facade:'THome',art:'TInsideHome',x:-810,threshold:-13,exit:-11,window:[25,28],chimney:[39,99]},
+ {label:'Loja',facade:'TOutfit',art:'TInsideOutfit',x:-1034,threshold:-32,exit:15,window:[-3,76],chimney:[49,103]}
 ];
+const rooms=family.map(({label,facade,art,x,threshold,exit})=>({label,facade,art,x,door:x+threshold,exit}));
+function building({facade,x,window,chimney}){return [facade.slice(1),x,...window,...chimney]}
 function put(id,x,y,z,kind='lit',flip=false){objects.push({id,x,y,order:z,kind,flip})}
 function at(id,x,z=-15,dy=0,kind='lit',flip=false){put(id,x,height(x)+dy,z,kind,flip)}
 function lamp(x,y,radius,type='window'){lights.push({x,y,radius,type})}
@@ -20,7 +25,7 @@ const row=[
  ['House5',-3002,-22,23],['Church',-2808,-37,24],['House7',-2617,32,22,-49,125],
  ['House6',-2425,-33,22,-24,133],['Inn',-1972,-31,29,66,116],['Bread',-1771,-19,27,52,100],
  ['House8',-1548,3,25,-41,127],['Goods',-1352,-29,27,48,110],['Forge',-1182,28,32,38,116],
- ['Outfit',-1034,-3,76,49,103],['Home',-810,25,28,39,99],['House11',-640,-29,18,31,122],['Gate',-477,53,44]
+ building(family[1]),building(family[0]),['House11',-640,-29,18,31,122],['Gate',-477,53,44]
 ];
 for(let [name,x,u,v,chim,h] of row){
  let y=height(x),flip=x===-477;

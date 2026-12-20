@@ -1,4 +1,16 @@
-# Validação da versão 0.1.0
+# Verificação da versão 0.3.0
+
+A [compilação Android](https://github.com/arthurkarger/Evergrove-unityport/actions/runs/50697594537) usa a revisão **6a8fbb6**. O estado e os logs ficam na execução do Actions.
+
+- O compilador Roslyn verificou o C# de execução com módulos UnityEngine, Input System e Rule Tile, com substitutos locais para as interfaces do URP e Cinemachine.
+- **DepthChecks** passou localmente nos testes de alcance e oito direções, sete tipos de recurso, limites de pilhas, troca e divisão, mochila cheia, quebra e reposição da picareta, apoio de tochas, propagação da luz e recarga incremental após gravação incompleta. A primeira falha de seleção diagonal foi corrigida.
+- Os métodos de entrada do HUD e do controlador foram exercitados com teclado, mouse e multitoque simulados em cinco resoluções, incluindo troca de espaço, arraste, corrida ao minerar, posicionamento e abertura da mochila.
+- **Deepwyn → Validate imports** inclui verificação dos recortes, áudio e colisão de Tilemap composta antes e depois da remoção de uma célula. Confira o resultado no log da Unity.
+- Ainda é necessário jogar no PC e no Android, avaliar a sincronização visual do impacto no quinto quadro, verificar a movimentação dos itens, atravessar limites dos setores, retomar uma partida no dispositivo e medir o desempenho no Galaxy S24 Ultra. Nenhum resultado de FPS foi medido.
+
+## Histórico
+
+## Validação da versão 0.1.0
 
 ## APK nativo verificado
 
