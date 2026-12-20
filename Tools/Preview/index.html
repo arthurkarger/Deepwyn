@@ -1,0 +1,25 @@
+<!doctype html><html lang="pt-BR"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Deepwyn • 0.1.0</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}
+body{margin:0;overflow:hidden;background:#0a1120;color:#fee8b6;display:grid;place-items:center;height:100dvh}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated}
+#bar{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:flex;align-items:center;gap:7px;opacity:.58;transition:opacity .2s}
+#bar:hover{opacity:1}
+button,.pad{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#12172e63;border:1px solid #fff1c38a;color:#fff1ca;font:18px Georgia;cursor:pointer;padding:0}
+.pad{position:fixed;opacity:.76;width:16vmin;height:16vmin;bottom:max(6vmin,env(safe-area-inset-bottom));right:max(6vmin,env(safe-area-inset-right));font:7vmin Georgia;pointer-events:none;display:none}
+#sprint{right:max(26vmin,calc(20vmin + env(safe-area-inset-right)));bottom:9vmin}
+#move{left:max(7vmin,env(safe-area-inset-left));right:auto;transform:translate(0,0)}
+#knob{width:6vmin;height:6vmin;background:#fff2c388;border-radius:50%;pointer-events:none}
+#hint{position:fixed;bottom:3%;font:14px Georgia,serif;color:#fff6d6;text-shadow:0 1px 4px black;letter-spacing:.04em;animation:hide 7s both;pointer-events:none}
+@keyframes hide{0%,65%{opacity:.84}100%{opacity:0}}
+@media (pointer:coarse),(max-width:760px){.pad{display:grid}#hint{display:none}#bar{gap:4px}button{height:30px;width:30px}}
+</style>
+<canvas aria-label="Deepwyn"></canvas>
+<div id="hint">A / D &nbsp; caminhar　·　Shift &nbsp; correr　·　Espaço &nbsp; saltar</div>
+<div class="pad" id="move"><div id="knob"></div></div><div class="pad" id="sprint">»</div><div class="pad" id="leap">↑</div>
+<div id="bar"><button aria-label="Alternar horário" id="time">☼</button><button aria-label="Alternar chuva" id="rain">☂</button><button aria-label="Som" id="sound">♫</button><button aria-label="Tela cheia" id="full">⛶</button></div>
+<script>
+const {art,audio,map}=/*PAYLOAD*/null;
+</script><script>/*ENGINE*/</script></html>

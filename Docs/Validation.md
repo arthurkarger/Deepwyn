@@ -1,0 +1,36 @@
+# Validação da versão 0.1.0
+
+## Testes executados fora do Unity
+
+| Verificação | Resultado |
+| --- | --- |
+| C# de execução | Roslyn compilou os scripts com módulos UnityEngine 6000.0.62, código do Input System 1.11.2 e Rule Tile 4.0.2. As interfaces de URP e Cinemachine foram simuladas localmente. O instalador do Editor depende do UnityEditor e não fez parte desse teste. |
+| HLSL | Oito estágios de vértice e fragmento em Dawn, Sway, Glasswater e Motes passaram por glslang para SPIR-V com definições substitutas para as macros Unity. O teste cobre a sintaxe dos programas isolados. |
+| Prévia Chromium | Percurso de ida e volta aos dois limites, corrida, mudança de direção, salto curto e longo, aterrissagem, contato com as rampas e ativação das sete animações. |
+| Toque simulado | Analógico, corrida e salto simultâneos em uma janela de 915 × 412. Retorno ao repouso ao levantar os dedos. |
+| Água e atmosfera | Verificação de mudança da imagem do reflexo ao longo do tempo, chuva, avanço do horário e inspeção de seis quadros da prévia. |
+| Sons | Nove arquivos Vorbis originais. A mixagem final em alto-falantes de celular ainda requer avaliação. |
+
+Para repetir o teste da prévia com Node e Playwright instalado, execute os comandos abaixo. CHROMIUM pode apontar para uma instalação local do navegador.
+
+```sh
+node Tools/Preview/pack.cjs
+node Tools/Preview/test.cjs Builds/Deepwyn.html Builds/Captures
+```
+
+## Avaliação visual
+
+As [imagens da prévia](Preview.png) registram a casa ao entardecer e à noite, o campo ao amanhecer, a floresta com chuva, a entrada e o interior da gruta. A comparação foi feita com capturas de [Kingdom Two Crowns](https://kingdomthegame.com/kingdom-two-crowns/), [galeria Steam](https://steamcommunity.com/app/701160/screenshots/) e [Norse Lands](https://hot.game/ru-ru/game/Kingdom-Two-Crowns-Norse-Lands-Edition). A pesquisa identificou o [vídeo de gameplay da Raw Fury](https://www.youtube.com/watch?v=mVRQNRz8ERU). Não houve análise quadro a quadro do vídeo nem incorporação de conteúdo do jogo de referência.
+
+O protagonista em repouso ocupa cerca de 29 dos 288 pixels verticais. A margem fica aproximadamente a dois terços da tela. A água reflete a faixa visível acima dela. O primeiro teste tinha árvores cobrindo parte do horizonte, uma linha horizontal no fundo da gruta e ondulação forte perto dos pés. A revisão abriu a vista entre as copas, recompôs o fundo rochoso, escureceu as pedras da margem e reduziu o deslocamento perto da linha de água.
+
+A arte ainda difere da referência. Os troncos têm recortes mais angulosos, a folhagem se concentra em grupos mais nítidos e a cena usa uma casa isolada. O personagem a pé, os cristais e o cenário são originais. A névoa e o balanço das árvores são aproximações. A prévia usa iluminação por composição em Canvas. Materiais, sombras e cores finais da URP precisam ser comparados em capturas nativas.
+
+## Testes nativos pendentes
+
+1. Rode **Deepwyn → Validate imports** e confira a cena no Play Mode. Verifique no Console a importação das 45 poses, dos materiais, do Shader Graph, dos sons e das referências.
+2. Com o jogo rodando, use **Deepwyn → QA → Walk and capture (Play Mode)** sem pressionar as teclas. O teste envia eventos ao Input System, verifica deslocamento, corrida, salto, aterrissagem e piso, e grava seis quadros em **Builds/QA**. Os registros pontuais do ProfilerRecorder servem para diagnóstico inicial.
+3. Em builds de desenvolvimento, confira o Profiler no Android e no PC. Meça CPU, GPU, GC, memória de texturas, luzes e overdraw durante a travessia com chuva e na gruta. Repita os quatro perfis. A meta de 60 FPS no Galaxy S24 Ultra em Alto requer manter aproximadamente 16,67 ms por quadro em uso sustentado.
+4. Verifique Vulkan e OpenGL ES 3 em aparelho físico, a orientação horizontal, a área segura, os três toques, o áudio e a recuperação após minimizar. Teste no PC com taxas de atualização e proporções distintas.
+
+O Editor, o Profiler, as builds e o aparelho físico não foram executados neste ambiente. Não há resultado medido de FPS.

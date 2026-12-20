@@ -1,0 +1,107 @@
+using UnityEngine;
+namespace Deepwyn
+{
+    public sealed class Explorer : MonoBehaviour
+    {
+        const float P=16;
+        Rigidbody2D body;
+        CapsuleCollider2D capsule;
+        Foundation cfg;
+        Controls input;
+        ContactFilter2D terrain;
+        readonly RaycastHit2D[] hits=new RaycastHit2D[5];
+        SpriteRenderer view,shadow;
+        Sprite[][] frames;
+        Valley.Cycle[] clips;
+        Valley route;
+        float grace,queued,lockGround,landTime,turnTime,age,stride,lastX;
+        bool grounded;
+        int face=1,active=-1,step=-1;
+        public System.Action<bool> footfall;
+        public float Speed => body.linearVelocity.x;
+        public Vector2 Pixel => (Vector2)transform.position*P;
+        public void Init(Foundation config,Controls controls,Valley map,Material material)
+        {
+            cfg=config;input=controls;route=map;
+            body=gameObject.AddComponent<Rigidbody2D>();
+            body.freezeRotation=true;body.gravityScale=0;
+            body.interpolation=RigidbodyInterpolation2D.Interpolate;
+            body.collisionDetectionMode=CollisionDetectionMode2D.Continuous;
+            capsule=gameObject.AddComponent<CapsuleCollider2D>();
+            capsule.size=new Vector2(.59f,1.67f); capsule.offset=new Vector2(0,.835f);
+            capsule.sharedMaterial=new PhysicsMaterial2D("Suede"){friction=0,bounciness=0};
+            terrain=new ContactFilter2D{useTriggers=false}; terrain.SetLayerMask(1<<8);
+            clips=map.clips;
+            frames=new Sprite[clips.Length][];
+            var all=Resources.LoadAll<Sprite>("Deepwyn/Art/Explorer");
+            for(int i=0;i<clips.Length;i++) {
+                frames[i]=new Sprite[clips[i].count];
+                for(int j=0;j<frames[i].Length;j++){
+                    string id=clips[i].name+"_"+j;
+                    frames[i][j]=System.Array.Find(all,s=>s.name==id);
+                    if(!frames[i][j])throw new System.Exception("Missing frame "+id);
+                }
+            }
+            view=new GameObject("Pose").AddComponent<SpriteRenderer>();
+            view.transform.SetParent(transform,false); view.sharedMaterial=material; view.sortingOrder=18;
+            shadow=new GameObject("Contact").AddComponent<SpriteRenderer>();
+            shadow.sharedMaterial=material;shadow.sprite=Resources.Load<Sprite>("Deepwyn/Art/Shadow");shadow.sortingOrder=16;
+            lastX=Pixel.x;
+        }
+        public void Sample()
+        {
+            if(input.pressed){queued=cfg.buffer;input.pressed=false;}
+        }
+        void FixedUpdate()
+        {
+            float dt=Time.fixedDeltaTime;
+            Vector2 v=body.linearVelocity;
+            bool was=grounded;
+            grounded=false;lockGround-=dt;
+            Vector2 normal=Vector2.up;
+            if(lockGround<=0 && v.y<2f) {
+                int n=capsule.Cast(Vector2.down,terrain,hits,.09f);
+                for(int i=0;i<n;i++)if(hits[i].normal.y>.78f){
+                    grounded=true;normal=hits[i].normal;break;
+                }
+            }
+            if(grounded){
+                grace=cfg.coyote;
+                if(!was&&v.y<1)landTime=.145f;
+            } else grace-=dt;
+            float target=input.axis*(input.run?cfg.run:cfg.walk);
+            float rate=Mathf.Abs(target)<.02f?cfg.brake:cfg.acceleration;
+            v.x=Mathf.MoveTowards(v.x,target,dt*rate*(grounded?1:cfg.steering));
+            if(queued>0 && grace>0){
+                queued=grace=landTime=0; lockGround=.11f;
+                grounded=false;v.y=cfg.jumpSpeed;
+            } else if(grounded)v.y=-normal.x/normal.y*v.x-.48f;
+            else v.y=Mathf.Max(-23,v.y-dt*cfg.gravity*(v.y<0?1.38f:input.hold?1:2.5f));
+            queued-=dt;body.linearVelocity=v;
+        }
+        public void Animate(float dt)
+        {
+            var pos=Pixel;
+            view.transform.position=new Vector3(Mathf.Round(pos.x),Mathf.Round(pos.y),0)/P;
+            shadow.transform.position=new Vector3(Mathf.Round(pos.x),Mathf.Round(route.Height(pos.x))-3,0)/P;
+            if(Mathf.Abs(input.axis)>.2f&&input.axis*face<0){face=-face;turnTime=.135f;}
+            landTime-=dt;turnTime-=dt;
+            float speed=Mathf.Abs(Speed);
+            int mode=!grounded?(body.linearVelocity.y>0?3:4):landTime>0?5:turnTime>0?6:speed<.17f?0:speed>4.25f?2:1;
+            if(mode!=active){active=mode;age=0;step=-1;}
+            age+=dt;
+            var cycle=clips[mode];
+            int frame=(int)(age*cycle.fps);
+            if(mode==1||mode==2){
+                stride=Mathf.Repeat(stride+Mathf.Abs(pos.x-lastX)/(mode==1?32:48),1);
+                frame=(int)(stride*cycle.count);
+                int half=frame*2/cycle.count;
+                if(step!=half){footfall?.Invoke(pos.x>1450);step=half;}
+            } else if(mode==0||mode==4)frame%=cycle.count;
+            else frame=Mathf.Min(cycle.count-1,frame);
+            lastX=pos.x;
+            view.sprite=frames[mode][frame];view.flipX=face<0;
+        }
+        void OnDestroy(){if(capsule)Destroy(capsule.sharedMaterial);if(shadow)Destroy(shadow.gameObject);}
+    }
+}

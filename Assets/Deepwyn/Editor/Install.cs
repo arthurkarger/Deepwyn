@@ -1,0 +1,181 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEditor.U2D;
+using UnityEditor.U2D.Sprites;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.Tilemaps;
+using UnityEngine.U2D;
+using Object = UnityEngine.Object;
+
+namespace Deepwyn.Editor
+{
+    public static class Install
+    {
+        const string Root="Assets/Deepwyn/";
+        const string Data=Root+"Resources/Deepwyn/";
+        const string Art=Data+"Art/";
+        const string Setup=Root+"Setup/";
+        const string Prefab=Data+"ValleyRoot.prefab";
+        const string Scene=Root+"Valley.unity";
+        [InitializeOnLoadMethod]
+        static void Load()
+        {
+            if(!Application.isBatchMode)EditorApplication.delayCall+=FirstOpen;
+        }
+        static void FirstOpen()
+        {
+            if(EditorApplication.isPlayingOrWillChangePlaymode||File.Exists(Prefab))return;
+            if(EditorApplication.isCompiling||EditorApplication.isUpdating){EditorApplication.delayCall+=FirstOpen;return;}
+            Prepare();
+        }
+        static T Get<T>(string path) where T:Object
+        {
+            var obj=AssetDatabase.LoadAssetAtPath<T>(path);
+            if(!obj)throw new FileNotFoundException("Deepwyn asset unavailable",path);
+            return obj;
+        }
+        static T Create<T>(string file,Func<T> factory) where T:Object
+        {
+            string path=Setup+file;
+            var obj=AssetDatabase.LoadAssetAtPath<T>(path);
+            if(obj)return obj;
+            obj=factory();AssetDatabase.CreateAsset(obj,path);return obj;
+        }
+        static Sprite ArtSprite(string id)=>Get<Sprite>(Art+id+".png");
+        static void ImportArt()
+        {
+            var clips=JsonUtility.FromJson<Valley>(File.ReadAllText(Data+"Valley.json")).clips;
+            var files=Directory.GetFiles(Art,"*.png").Select(p=>p.Replace('\\','/')).OrderBy(p=>!p.EndsWith("_N.png"));
+            foreach(string file in files){
+                var imp=(TextureImporter)AssetImporter.GetAtPath(file);
+                string key=Path.GetFileNameWithoutExtension(file);
+                bool normal=key.EndsWith("_N"),sheet=key=="Explorer";
+                imp.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Sprite;
+                imp.maxTextureSize=4096;imp.filterMode=FilterMode.Point;imp.wrapMode=TextureWrapMode.Clamp;
+                imp.npotScale=TextureImporterNPOTScale.None;imp.mipmapEnabled=false;imp.anisoLevel=0;
+                imp.textureCompression=TextureImporterCompression.Uncompressed;
+                if(!normal){
+                    imp.spritePixelsPerUnit=16;imp.alphaIsTransparency=true;
+                    imp.spriteImportMode=sheet?SpriteImportMode.Multiple:SpriteImportMode.Single;
+                    var settings=new TextureImporterSettings();imp.ReadTextureSettings(settings);
+                    settings.spriteAlignment=(int)SpriteAlignment.Custom;
+                    settings.spritePivot=key.StartsWith("Strata")?new Vector2(.5f,.5f):new Vector2(.5f,0);
+                    settings.spriteMeshType=SpriteMeshType.FullRect;imp.SetTextureSettings(settings);
+                    string bump=Art+key+"_N.png";
+                    if(File.Exists(bump))imp.secondarySpriteTextures=new[]{new SecondarySpriteTexture{name="_NormalMap",texture=Get<Texture2D>(bump)}};
+                }
+                imp.SaveAndReimport();
+                if(!sheet)continue;
+                var factory=new SpriteDataProviderFactories();factory.Init();
+                var dp=factory.GetSpriteEditorDataProviderFromObject(AssetImporter.GetAtPath(file));
+                dp.InitSpriteEditorDataProvider();
+                var old=dp.GetSpriteRects();
+                var frames=new List<SpriteRect>();
+                foreach(var clip in clips)for(int n=0;n<clip.count;n++){
+                    string id=clip.name+"_"+n;
+                    var prior=Array.Find(old,a=>a.name==id);
+                    frames.Add(new SpriteRect{name=id,rect=new Rect(n*32,(6-clip.row)*32,32,32),
+                        alignment=SpriteAlignment.Custom,pivot=new Vector2(.5f,0),spriteID=prior==null?GUID.Generate():prior.spriteID});
+                }
+                dp.SetSpriteRects(frames.ToArray());
+                var names=dp.GetDataProvider<ISpriteNameFileIdDataProvider>();
+                names.SetNameFileIdPairs(frames.Select(f=>new SpriteNameFileIdPair(f.name,f.spriteID)).ToList());
+                dp.Apply();((TextureImporter)AssetImporter.GetAtPath(file)).SaveAndReimport();
+            }
+            var atlas=Create("Valley.spriteatlas",()=>new SpriteAtlas());
+            var packing=atlas.GetPackingSettings();packing.enableRotation=false;packing.enableTightPacking=false;packing.padding=4;
+            atlas.SetPackingSettings(packing);
+            var tex=atlas.GetTextureSettings();tex.generateMipMaps=false;tex.filterMode=FilterMode.Point;atlas.SetTextureSettings(tex);
+            var platform=atlas.GetPlatformSettings("DefaultTexturePlatform");
+            platform.textureCompression=TextureImporterCompression.Uncompressed;atlas.SetPlatformSettings(platform);
+            var existing=atlas.GetPackables();if(existing.Length>0)atlas.Remove(existing);
+            atlas.Add(new[]{"Explorer","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
+            EditorUtility.SetDirty(atlas);
+        }
+        static RuleTile MakeBedrock()
+        {
+            var rule=ScriptableObject.CreateInstance<RuleTile>();
+            rule.m_DefaultSprite=ArtSprite("Strata0");rule.m_DefaultColliderType=Tile.ColliderType.None;
+            var varied=new RuleTile.TilingRule{m_NeighborPositions=new List<Vector3Int>{Vector3Int.up},
+                m_Neighbors=new List<int>{RuleTile.TilingRuleOutput.Neighbor.This},
+                m_Output=RuleTile.TilingRuleOutput.OutputSprite.Random,m_ColliderType=Tile.ColliderType.None,
+                m_Sprites=new[]{ArtSprite("Strata1"),ArtSprite("Strata2")},m_PerlinScale=.43f};
+            rule.m_TilingRules.Add(varied);return rule;
+        }
+        static Light2D LightPrefab()
+        {
+            string path=Setup+"Lantern.prefab";
+            if(!File.Exists(path)){
+                var obj=new GameObject("Lantern");var l=obj.AddComponent<Light2D>();l.lightType=Light2D.LightType.Point;
+                var so=new SerializedObject(l);so.FindProperty("m_NormalMapQuality").intValue=(int)Light2D.NormalMapQuality.Fast;
+                so.ApplyModifiedPropertiesWithoutUndo();PrefabUtility.SaveAsPrefabAsset(obj,path);Object.DestroyImmediate(obj);
+            }
+            return Get<GameObject>(path).GetComponent<Light2D>();
+        }
+        [MenuItem("Deepwyn/Prepare Valley")]
+        public static void Prepare()
+        {
+            if(!AssetDatabase.IsValidFolder(Root+"Setup"))AssetDatabase.CreateFolder("Assets/Deepwyn","Setup");
+            var renderer=Create("Renderer2D.asset",ScriptableObject.CreateInstance<Renderer2DData>);
+            var pipeline=Create("Pipeline.asset",()=>UniversalRenderPipelineAsset.Create(renderer));
+            GraphicsSettings.defaultRenderPipeline=pipeline;QualitySettings.renderPipeline=pipeline;
+            ImportArt();
+            var cfg=Create("Foundation.asset",()=>{var f=ScriptableObject.CreateInstance<Foundation>();f.Defaults();return f;});
+            var lit=Create("Stone.mat",()=>new Material(Shader.Find("Universal Render Pipeline/2D/Sprite-Lit-Default")));
+            var flat=Create("Haze.mat",()=>new Material(Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default")));
+            var sway=Create("Canopy.mat",()=>new Material(Get<Shader>(Data+"Shaders/Sway.shader")));
+            var glow=Create("Ember.mat",()=>new Material(Get<Shader>(Data+"Shaders/Ember.shadergraph")));
+            var rule=Create("Bedrock.asset",MakeBedrock);
+            var light=LightPrefab();
+            var go=new GameObject("Deepwyn • Visual Foundation");
+            try{
+                go.AddComponent<ValleyScene>().Bind(cfg,lit,flat,sway,glow,rule,light);
+                PrefabUtility.SaveAsPrefabAsset(go,Prefab);
+            } finally { Object.DestroyImmediate(go); }
+            EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(Scene,true)};
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.Vulkan,GraphicsDeviceType.OpenGLES3});
+            AssetDatabase.SaveAssets();Validate();
+            var current=UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if(!Application.isBatchMode&&!current.isDirty&&string.IsNullOrEmpty(current.path))
+                EditorSceneManager.OpenScene(Scene);
+        }
+        [MenuItem("Deepwyn/Validate imports")]
+        public static void Validate()
+        {
+            if(!Get<GameObject>(Prefab).GetComponent<ValleyScene>())throw new InvalidDataException(Prefab);
+            var map=JsonUtility.FromJson<Valley>(File.ReadAllText(Data+"Valley.json"));
+            foreach(var e in map.layers)ArtSprite(e.id);
+            var poses=AssetDatabase.LoadAllAssetsAtPath(Art+"Explorer.png").OfType<Sprite>().Select(s=>s.name).ToHashSet();
+            foreach(var c in map.clips)for(int n=0;n<c.count;n++)
+                if(!poses.Contains(c.name+"_"+n))throw new InvalidDataException("Frame "+c.name+" "+n);
+            foreach(string file in Directory.GetFiles(Data+"Shaders").Where(s=>s.EndsWith(".shader")||s.EndsWith(".shadergraph")))
+                if(ShaderUtil.ShaderHasError(Get<Shader>(file.Replace('\\','/'))))throw new InvalidDataException(file);
+            foreach(string name in new[]{"wind","foliage","birds","night","rain","lake","depths","gravel","soil"})
+                Get<AudioClip>(Data+"Audio/"+name+".ogg");
+            Debug.Log("Deepwyn: imports OK, "+poses.Count+" poses.");
+        }
+        static void Build(BuildTarget target,string path)
+        {
+            if(!File.Exists(Prefab))Prepare();else Validate();
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var report=BuildPipeline.BuildPlayer(new[]{Scene},path,target,BuildOptions.None);
+            if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException(report.summary.result.ToString());
+        }
+        [MenuItem("Deepwyn/Build/Android ARM64")]
+        public static void Android()=>Build(BuildTarget.Android,"Builds/Android/Deepwyn.apk");
+        [MenuItem("Deepwyn/Build/Windows x64")]
+        public static void Windows()=>Build(BuildTarget.StandaloneWindows64,"Builds/Windows/Deepwyn.exe");
+        [MenuItem("Deepwyn/Build/Linux x64")]
+        public static void Linux()=>Build(BuildTarget.StandaloneLinux64,"Builds/Linux/Deepwyn.x86_64");
+    }
+}
