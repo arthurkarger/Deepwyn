@@ -24,10 +24,37 @@ jump:[[-2,2,4,5,4,0,-1,5,-4,0,-3,11,6,13,1,0],[1,1,4,9,3,3,-1,6,-5,1,-5,13,6,17,
 fall:[[1,0,4,8,4,2,-2,6,-4,1,-6,17,7,18,-1,1],[1,0,3,7,4,1,-2,7,-4,2,-6,18,7,17,-2,1],[1,0,3,7,4,1,-2,6,-4,2,-6,19,6,17,-1,1]],
 land:[[0,1,3,6,4,0,-1,6,-3,0,-4,12,6,12,-1,1],[-3,3,4,4,4,0,0,4,-3,0,0,7,7,7,0,1],[-2,2,4,5,3,0,0,5,-3,0,0,8,6,9,1,-1],idle],
 turn:[[0,-1,1,6,3,0,-2,6,-3,0,-3,11,4,11,0,0],[-1,0,2,6,3,0,-2,6,-3,0,-4,10,4,10,1,0],[-1,1,2,5,3,0,-2,6,-3,0,-3,11,4,11,1,0],idle]};
+// Five directed swings. The fourth zero-based frame is contact.
+let swings=new Pix(8*80,5*64);
+let tools=[];
+for(let dir=0;dir<5;dir++){
+ let angle=[0,90,-90,45,-45][dir],poses=[],data=[];
+ for(let step=0;step<8;step++){
+  const a=([123,140,125,angle*.52+54,angle,angle-8,angle*.7+13,58][step])*Math.PI/180;
+  const dx=Math.cos(a),dy=Math.sin(a),t=[0,1,2,1,0,-1,0,0][step];
+  const lean=[0,-2,-1,1,3,3,2,0][step],h=t+(dir===2||dir===4?[-1,0,0,-1,-3,-3,-2,-1][step]:0);
+  const px=lean+4+dx*5,py=16+h+dy*6;
+  poses.push([h,lean,4,6,5,0,-3,6,-4,0,px,py,px+dx*4,py+dy*4,t%2,step===4?1:0]);
+  data.push([px,py,dx,dy])
+ }
+ clips['mine'+dir]=poses;tools.push(data)
+}
+function tool(p,[x,y,u,v]){
+ function pt(a,b){return [40+x+u*a-v*b,47-y-v*a-u*b]}
+ function l(a,b,c,d,col,w=1){p.line(...pt(a,b),...pt(c,d),col,w)}
+ l(-4,0,17,0,'1a1427',3);l(-4,0,17,0,'ab643a',2);l(1,1,16,1,'e6a055');
+ for(let sign of [-1,1]){
+  l(16,0,15,sign*5,'191629',4);l(15,sign*5,12,sign*9,'171624',2);
+  l(16,0,15,sign*5,'8292a8',2);l(15,sign*5,12,sign*9,'96b4c5');
+  l(17,0,16,sign*5,'fee5b4')
+ }
+ l(15,0,17,0,'8e4a29',3);l(15,1,17,1,'ffb656');l(0,0,1,0,'ef9658',2)
+}
 let trim=new Pix(32*12,32*7);
 let sheet=new Pix(32*12,32*7),meta=[];
 for(let [row,[name,frames]] of Object.entries(Object.entries(clips))){
- meta.push({name,row:+row,count:frames.length,fps:[5,13,20,14,9,22,26][row]});
+ const action=row>=7;
+ if(!action)meta.push({name,row:+row,count:frames.length,fps:[5,13,20,14,9,22,26][row]});
  frames.forEach(([h,x,a,b,c,d,e,f,g,i,j,k,l,m,hair,bag],n)=>{
  let p=new Pix(32,32),B=(a,b,w,h,c)=>p.box(16+a,32-b-h,w,h,c),L=(a,b,c,d,f,w=1)=>p.line(16+a,31-b,16+c,31-d,f,w);
  let ink='242037',pants='39344a',leather='67382c',gold='d8964f',lit='ffdf9b',skin='e69458',shade='a95835';
@@ -44,6 +71,7 @@ for(let [row,[name,frames]] of Object.entries(Object.entries(clips))){
  B(x-2,y+2,6,5,'713828');B(x,y+2,4,4,skin);B(x+1,y+2,2,1,lit);B(x+3,y+3,front?1:2,1,'ffc47d');B(x+2,y+4,1,1,ink);
  if(front)B(x-1,y+4,2,1,ink);
  B(x-3,y+4,4,4,'492331');B(x-2,y+6,6,3,'703428');B(x-1,y+9,3,1,'90432a');B(x-4,y+6+hair,3,1,'542735');B(x-3,y+3,2,2,'512a2e');B(x+1,y+5,1,2,'72332a');B(x+3,y+6,2,1,'ac4f28');B(x-1,y+8,5,1,'b4572b');B(x+1,y+8,2,1,'ffb74e');B(x-3,y+7,3,1,'9c4627');B(x-1,y+4,1,1,skin);
+ if(action){swings.paste(p,n*80+24,(row-7)*64+16);let z=new Pix(80,64);tool(z,tools[row-7][n]);swings.paste(z,n*80,(row-7)*64);return;}
  sheet.paste(p,n*32,row*32)
  // Separate embroidery and hardware pass, leaving the original silhouette intact.
  p=new Pix(32,32);
@@ -53,4 +81,4 @@ for(let [row,[name,frames]] of Object.entries(Object.entries(clips))){
  B(1,hip,1,1,'cc8448');B(3,hip+2,1,1,'ce8e46');B(c,d+2,1,1,'d18a51');
  trim.paste(p,n*32,row*32)
  }) }
-trim.save('TTrim');sheet.save('Explorer');module.exports=meta;
+swings.save('DSwing');trim.save('TTrim');sheet.save('Explorer');module.exports=meta;
