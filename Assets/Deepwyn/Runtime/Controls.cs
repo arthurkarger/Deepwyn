@@ -8,13 +8,14 @@ namespace Deepwyn
 {
     public sealed class Controls : MonoBehaviour
     {
-        public bool mobile, run, hold, pressed;
+        public bool mobile, run, hold, pressed,actionVisible,interact;
         public float axis;
         public System.Action<int> option;
         int stick=-1, leap=-1, sprint=-1;
         Vector2 center,knob,jumpButton,runButton;
         float radius;
         UnityEngine.Texture2D ring;
+        GUIStyle glyph;
         void OnEnable() => EnhancedTouchSupport.Enable();
         void OnDisable() => EnhancedTouchSupport.Disable();
         void OnApplicationFocus(bool focused) { if (!focused) {stick=leap=sprint=-1; pressed=hold=run=false;axis=0;} }
@@ -28,9 +29,15 @@ namespace Deepwyn
             ring.Apply();
         }
         void OnDestroy(){ Destroy(ring); }
+        public Rect ActionRect()=>ActionRect(Screen.safeArea);
+        public static Rect ActionRect(Rect a)
+        {
+            float h=Mathf.Clamp(a.height*.084f,32,112);
+            return new Rect(a.center.x-h*1.94f,a.yMin+a.height*.12f,3.88f*h,h);
+        }
         public void Poll()
         {
-            var k=Keyboard.current;
+            var k=Keyboard.current;interact=k!=null&&k.eKey.wasPressedThisFrame;
             axis=0;run=false;hold=false;
             if(k!=null) {
                 axis=(k.dKey.isPressed?1:0)-(k.aKey.isPressed?1:0);
@@ -57,6 +64,7 @@ namespace Deepwyn
                     continue;
                 }
                 if(f.phase==Phase.Began){
+                    if(actionVisible&&ActionRect().Contains(p)){interact=true;continue;}
                     if(p.x<safe.center.x && stick<0){stick=id;center=p;}
                     else if(Vector2.Distance(p,jumpButton)<radius*1.28f && leap<0){leap=id;pressed=true;}
                     else if(Vector2.Distance(p,runButton)<radius*1.18f && sprint<0)sprint=id;
@@ -73,7 +81,9 @@ namespace Deepwyn
             p.y=Screen.height-p.y;
             Rect rect=new Rect(p.x-size,p.y-size,size*2,size*2);
             GUI.color=new Color(1,1,1,active?1:.65f); GUI.DrawTexture(rect,ring);
-            if(label!=null)GUI.Label(rect,label,new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=(int)(size*.75f)});
+            if(label==null)return;
+            if(glyph==null)glyph=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter};
+            glyph.fontSize=(int)(size*.75f);GUI.Label(rect,label,glyph);
         }
         void OnGUI()
         {

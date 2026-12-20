@@ -25,13 +25,35 @@ Shader "Deepwyn/Glasswater" {
    half4 Lake(Pixel i):SV_Target {
        float2 px=floor(i.uv*_View.zw);
        float2 world=px+_View.xy-.5*_View.zw;
-       bool underground=world.x>1472;
-       float lineY=underground?-40:-12;
-       float depth=lineY-world.y;
-       float edge=underground?max(0.,max(1675.-world.x,world.x-2054.)):max(0.,world.x-1438.);
-       float pool=underground?min(abs(world.x-1775.)/110.,abs(world.x-1968.)/82.):0.;
        half3 dry=readAt(px);
-       if(depth<0||edge>32||pool>1.)return half4(dry,1);
+       if(world.x < -5120.)return half4(dry,1);
+       bool underground=world.x>1472.;
+       bool bridge=world.x> -378. && world.x< -194.;
+       float lake=abs(world.x-649.)/287.;
+       float pond=min(abs(world.x-1775.)/110.,abs(world.x-1968.)/82.);
+       float pool=underground?pond:(bridge?abs(world.x+286.)/92.:lake);
+       float lineY=underground?-40.:(bridge?-16.:-12.);
+       float puddle=0.;
+       if(pool>1.) {
+           // Shallow street water has a finite bowl and evaporates as the rain clears.
+           float nearMarket=abs(world.x+2180.)/60.;
+           float nearInn=abs(world.x+1918.)/42.;
+           float nearGate=abs(world.x+495.)/50.;
+           float nearHome=abs(world.x+855.)/42.;
+           float nearField=abs(world.x-208.)/64.;
+           pool=min(min(nearMarket,nearInn),min(nearGate,min(nearHome,nearField)));
+           pool/= .65+.35*_Surface.w;
+           lineY=nearHome<1.?-4.:nearField<1.?-5.:nearGate<1.?2.:6.;
+           puddle=1.;
+       }
+       float depth=lineY-world.y;
+       if(depth<0.||pool>=1.)return half4(dry,1);
+       float mask=1.-smoothstep(.84,1.,pool);
+       if(puddle>.5){
+           float rim=(1.-pool*pool)*(5.+_Surface.w*8.)+sin(world.x*.32)*.72;
+           if(depth>rim)return half4(dry,1);
+           mask*=.56+.24*_Surface.w;
+       }
        float t=_Time.y;
        float stripe=depth*_Waves.y;
        float crest=sin(stripe+t*1.25+world.x*.023)+.51*sin(stripe*2.36-t*1.84-world.x*.014);
@@ -56,7 +78,7 @@ Shader "Deepwyn/Glasswater" {
            glint+=step(f,_Surface.w*.65)*(1.-age)*step(abs(length(ring)-age*6.),1.1);
        }
        c+=_Waves.w*(glint+step(depth,.1)*.29)*(.13+c);
-       float mask=(1.-smoothstep(0.,32.,edge))*(1.-smoothstep(.84,1.,pool));
+
        return half4(lerp(dry,c,mask),1);
    }
    ENDHLSL

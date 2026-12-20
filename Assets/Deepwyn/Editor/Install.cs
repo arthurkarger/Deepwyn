@@ -30,11 +30,12 @@ namespace Deepwyn.Editor
         {
             if(!Application.isBatchMode)EditorApplication.delayCall+=FirstOpen;
         }
+        static bool Ready()=>File.Exists(Prefab)&&AssetDatabase.LoadAllAssetsAtPath(Art+"TTrim.png").OfType<Sprite>().Count()==45;
         static void FirstOpen()
         {
-            if(EditorApplication.isPlayingOrWillChangePlaymode||File.Exists(Prefab))return;
+            if(EditorApplication.isPlayingOrWillChangePlaymode)return;
             if(EditorApplication.isCompiling||EditorApplication.isUpdating){EditorApplication.delayCall+=FirstOpen;return;}
-            Prepare();
+            if(!Ready())Prepare();
         }
         static T Get<T>(string path) where T:Object
         {
@@ -57,7 +58,7 @@ namespace Deepwyn.Editor
             foreach(string file in files){
                 var imp=(TextureImporter)AssetImporter.GetAtPath(file);
                 string key=Path.GetFileNameWithoutExtension(file);
-                bool normal=key.EndsWith("_N"),sheet=key=="Explorer";
+                bool normal=key.EndsWith("_N"),sheet=key=="Explorer"||key=="TTrim";
                 imp.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Sprite;
                 imp.maxTextureSize=4096;imp.filterMode=FilterMode.Point;imp.wrapMode=TextureWrapMode.Clamp;
                 imp.npotScale=TextureImporterNPOTScale.None;imp.mipmapEnabled=false;imp.anisoLevel=0;
@@ -80,7 +81,7 @@ namespace Deepwyn.Editor
                 var old=dp.GetSpriteRects();
                 var frames=new List<SpriteRect>();
                 foreach(var clip in clips)for(int n=0;n<clip.count;n++){
-                    string id=clip.name+"_"+n;
+                    string id=(key=="TTrim"?"trim_":"")+clip.name+"_"+n;
                     var prior=Array.Find(old,a=>a.name==id);
                     frames.Add(new SpriteRect{name=id,rect=new Rect(n*32,(6-clip.row)*32,32,32),
                         alignment=SpriteAlignment.Custom,pivot=new Vector2(.5f,0),spriteID=prior==null?GUID.Generate():prior.spriteID});
@@ -97,7 +98,7 @@ namespace Deepwyn.Editor
             var platform=atlas.GetPlatformSettings("DefaultTexturePlatform");
             platform.textureCompression=TextureImporterCompression.Uncompressed;atlas.SetPlatformSettings(platform);
             var existing=atlas.GetPackables();if(existing.Length>0)atlas.Remove(existing);
-            atlas.Add(new[]{"Explorer","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
+            atlas.Add(new[]{"Explorer","TTrim","TGarden","TCart","TCrates","TBench","TLight","TMarket","TPot","TWell","TFringe0","TFringe1","TFringe2","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
             EditorUtility.SetDirty(atlas);
         }
         static RuleTile MakeBedrock()
@@ -135,7 +136,7 @@ namespace Deepwyn.Editor
             var glow=Create("Ember.mat",()=>new Material(Get<Shader>(Data+"Shaders/Ember.shadergraph")));
             var rule=Create("Bedrock.asset",MakeBedrock);
             var light=LightPrefab();
-            var go=new GameObject("Deepwyn • Visual Foundation");
+            var go=new GameObject("Deepwyn • The Medieval Town");
             try{
                 go.AddComponent<ValleyScene>().Bind(cfg,lit,flat,sway,glow,rule,light);
                 PrefabUtility.SaveAsPrefabAsset(go,Prefab);
@@ -160,13 +161,23 @@ namespace Deepwyn.Editor
                 if(!poses.Contains(c.name+"_"+n))throw new InvalidDataException("Frame "+c.name+" "+n);
             foreach(string file in Directory.GetFiles(Data+"Shaders").Where(s=>s.EndsWith(".shader")||s.EndsWith(".shadergraph")))
                 if(ShaderUtil.ShaderHasError(Get<Shader>(file.Replace('\\','/'))))throw new InvalidDataException(file);
-            foreach(string name in new[]{"wind","foliage","birds","night","rain","lake","depths","gravel","soil"})
+            foreach(string name in new[]{"wind","foliage","birds","night","rain","lake","depths","gravel","soil","door","bell","creak","fire","cloth","timber","cobbles","stream","room"})
                 Get<AudioClip>(Data+"Audio/"+name+".ogg");
+            var city=JsonUtility.FromJson<Town>(File.ReadAllText(Data+"Town.json"));
+            foreach(var e in city.objects){
+                ArtSprite(e.id);
+                if(e.kind=="facade")ArtSprite(e.id+"Glow");
+            }
+            foreach(var room in city.rooms){ArtSprite(room.art);ArtSprite(room.art+"Glow");}
+            foreach(string id in new[]{"Ridge","Wilds","TSkyline"})ArtSprite(id);
+            var trims=AssetDatabase.LoadAllAssetsAtPath(Art+"TTrim.png").OfType<Sprite>().Select(s=>s.name).ToHashSet();
+            foreach(var pose in poses)if(!trims.Contains("trim_"+pose))throw new InvalidDataException("Seams "+pose);
+            TownChecks.Run(city,map);
             Debug.Log("Deepwyn: imports OK, "+poses.Count+" poses.");
         }
         static void Build(BuildTarget target,string path)
         {
-            if(!File.Exists(Prefab))Prepare();else Validate();
+            if(!Ready())Prepare();else Validate();
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var report=BuildPipeline.BuildPlayer(new[]{Scene},path,target,BuildOptions.None);
             if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException(report.summary.result.ToString());

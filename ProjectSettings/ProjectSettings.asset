@@ -7,7 +7,7 @@ PlayerSettings:
   productGUID: 65eaf4945ea7467bbfc0adb5512052f9
   companyName: Arthur Karger
   productName: Deepwyn
-  bundleVersion: 0.1.0
+  bundleVersion: 0.2.0
   defaultScreenOrientation: 3
   defaultScreenWidth: 1280
   defaultScreenHeight: 720
@@ -20,7 +20,7 @@ PlayerSettings:
   applicationIdentifier:
     Android: com.arthurkarger.deepwyn
     Standalone: com.arthurkarger.deepwyn
-  AndroidBundleVersionCode: 1
+  AndroidBundleVersionCode: 2
   AndroidMinSdkVersion: 26
   AndroidTargetSdkVersion: 0
   AndroidTargetArchitectures: 2

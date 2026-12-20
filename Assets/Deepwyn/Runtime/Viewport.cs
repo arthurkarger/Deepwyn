@@ -15,6 +15,8 @@ namespace Deepwyn
         Transform backdrop,screen;
         RenderTexture buffer;
         int width,height;
+        bool indoors;
+        int Resolution=>indoors?164:settings.height/2*2;
         float look;
         Vector2 follow=new Vector2(286,48);
         const int OutputLayer=5;
@@ -55,11 +57,17 @@ namespace Deepwyn
             lake=new Material(Resources.Load<Shader>("Deepwyn/Shaders/Glasswater"));
             backdrop=Plane(sky,-120,0); screen=Plane(lake,0,OutputLayer);Resize();
         }
+        public void ChangeRoom(bool inside,Vector2 start)
+        {
+            if(indoors!=inside){indoors=inside;Resize();}
+            look=0;
+            follow=new Vector2(start.x,inside?34:start.y+size.y*.167f);
+        }
         void Resize()
         {
             width=Screen.width;height=Screen.height;
             float aspect=Mathf.Clamp((float)width/Mathf.Max(height,1),1.28f,2.42f);
-            int h=settings.height/2*2,w=Mathf.RoundToInt(h*aspect/2)*2;size=new Vector2(w,h);
+            int h=Resolution,w=Mathf.RoundToInt(h*aspect/2)*2;size=new Vector2(w,h);
             if(buffer){source.targetTexture=null;buffer.Release();Destroy(buffer);}
             buffer=new RenderTexture(w,h,24,RenderTextureFormat.ARGB32){name="Valley",filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
             buffer.Create();source.targetTexture=buffer;source.aspect=(float)w/h;
@@ -72,16 +80,20 @@ namespace Deepwyn
         }
         public void Track(Explorer player,Valley map,float dt)
         {
-            if(width!=Screen.width||height!=Screen.height||settings.height/2*2!=size.y)Resize();
+            if(width!=Screen.width||height!=Screen.height||Resolution!=size.y)Resize();
             var pos=player.Pixel;
             look=Mathf.Lerp(look,player.Speed*6,1-Mathf.Exp(-dt*3.8f));
             float x=pos.x+look;
             float dx=x-follow.x;
             float target=x-Mathf.Clamp(dx,-19,19);
             float margin=size.x*.5f;
-            follow.x=Mathf.Clamp(Mathf.Lerp(follow.x,target,1-Mathf.Exp(-dt*5.7f)),margin,2112-margin);
+            follow.x=Mathf.Clamp(Mathf.Lerp(follow.x,target,1-Mathf.Exp(-dt*5.7f)),Town.West+margin,2112-margin);
             float y=map.Height(pos.x)+size.y*.167f+Mathf.Max(0,pos.y-map.Height(pos.x)-27)*.2f;
             follow.y=Mathf.Lerp(follow.y,y,1-Mathf.Exp(-dt*3.2f));
+            if(indoors){
+                float range=Mathf.Max(0,132-margin);
+                follow=new Vector2(Mathf.Clamp(pos.x,Town.InteriorX-range,Town.InteriorX+range),34);
+            }
             center=new Vector2(Mathf.Round(follow.x),Mathf.Round(follow.y));
             rig.transform.position=new Vector3(center.x/P,center.y/P,-10);
             backdrop.position=center/P;

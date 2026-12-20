@@ -4,7 +4,7 @@ using UnityEngine.Tilemaps;
 using System.Collections.Generic;
 namespace Deepwyn
 {
-    public sealed class ValleyScene : MonoBehaviour
+    public sealed partial class ValleyScene : MonoBehaviour
     {
         const float P=16;
         const string Root="Deepwyn/";
@@ -34,33 +34,38 @@ namespace Deepwyn
         float age;
         public void Bind(Foundation config,Material lighting,Material unlit,Material wind,Material emission,RuleTile rocks,Light2D local)
         {profile=config;lit=lighting;flat=unlit;sway=wind;emissive=emission;strata=rocks;point=local;}
-        SpriteRenderer Paint(string id,int order,Material mat)
+        SpriteRenderer Paint(string id,int order,Material mat,Transform parent=null)
         {
-            var sprite=new GameObject(id).AddComponent<SpriteRenderer>();sprite.transform.SetParent(transform);
+            var sprite=new GameObject(id).AddComponent<SpriteRenderer>();sprite.transform.SetParent(parent?parent:outside.transform,false);
             if(!images.TryGetValue(id,out var source))images[id]=source=Resources.Load<Sprite>(Root+"Art/"+id);
             if(!source)throw new System.Exception("Missing sprite "+id);
             sprite.sprite=source;sprite.sortingOrder=order;sprite.sharedMaterial=mat;
             return sprite;
         }
         static void Pin(SpriteRenderer sr,float x,float y) => sr.transform.position=new Vector3(Mathf.Round(x),Mathf.Round(y),0)/P;
-        void Terrain()
+        public static GameObject BuildLane(Valley map)
         {
-            var land=new GameObject("Continuous shore"){layer=8};land.transform.SetParent(transform);
+            var land=new GameObject("Continuous shore"){layer=8};
             var edge=land.AddComponent<EdgeCollider2D>();
-            var pts=new Vector2[Map.ground.Length+2];
-            pts[0]=new Vector2(0,10);pts[pts.Length-1]=new Vector2(132,10);
-            for(int i=0;i<Map.ground.Length;i++)pts[i+1]=Map.ground[i]/P;
+            var pts=new Vector2[map.ground.Length+2];
+            pts[0]=new Vector2(Town.West/P,10);pts[pts.Length-1]=new Vector2(132,10);
+            for(int i=0;i<map.ground.Length;i++)pts[i+1]=map.ground[i]/P;
             edge.points=pts;
             // Keep endpoints bounded on either side of the camera.
-            foreach(float x in new[]{.125f,131.875f}) {
+            foreach(float x in new[]{Town.West/P+.125f,131.875f}) {
                 var stop=land.AddComponent<BoxCollider2D>();stop.offset=new Vector2(x,0);stop.size=new Vector2(.25f,24);
             }
+            return land;
+        }
+        void Terrain()
+        {
+            BuildLane(Map).transform.SetParent(transform,false);
             var grid=new GameObject("Bedrock").AddComponent<Grid>();grid.transform.SetParent(transform);
             var tile=new GameObject("Shale").AddComponent<Tilemap>();tile.transform.SetParent(grid.transform,false);
             var renderer=tile.gameObject.AddComponent<TilemapRenderer>();renderer.mode=TilemapRenderer.Mode.Chunk;
             renderer.sharedMaterial=lit;renderer.sortingOrder=12;
-            for(int x=0;x<132;x++)for(int y=-12;y<=Mathf.FloorToInt((Map.Height(16*x+8)-8)/P)-1;y++)
-                tile.SetTile(new Vector3Int(x,y,0),strata);
+            for(int x=Town.West/16;x<132;x++)for(int y=-12;y<=Mathf.FloorToInt((Map.Height(16*x+8)-8)/P)-1;y++)
+                if(!Town.Bridge(16*x+8))tile.SetTile(new Vector3Int(x,y,0),strata);
         }
         void Awake()
         {
@@ -69,11 +74,11 @@ namespace Deepwyn
             Screen.orientation=ScreenOrientation.LandscapeLeft;
             Map=JsonUtility.FromJson<Valley>(Resources.Load<TextAsset>(Root+"Valley").text);
             input=gameObject.AddComponent<Controls>();input.mobile=Application.isMobilePlatform||Settings.showControls;
-            input.option=Options;
+            input.option=Options;PrepareTown();
             Terrain();
             Player=new GameObject("Explorer").AddComponent<Explorer>();
-            Player.transform.position=new Vector3(286/P,.05f,0);Player.Init(Settings,input,Map,flat);
-            View=gameObject.AddComponent<Viewport>();View.Init(Settings);
+            Player.transform.position=new Vector3(City.rooms[0].door/P,(Map.Height(City.rooms[0].door)+1)/P,0);Player.Init(Settings,input,Map,flat);
+            View=gameObject.AddComponent<Viewport>();View.Init(Settings);View.ChangeRoom(false,Player.Pixel);
             stars=Paint("Stars",-111,flat);sun=Paint("Sun",-106,flat);moon=Paint("Moon",-106,flat);
             corona=Paint("Halo",-107,flat);corona.transform.localScale=Vector3.one*1.65f;
             clouds=new SpriteRenderer[6];mist=new SpriteRenderer[7];
@@ -87,7 +92,7 @@ namespace Deepwyn
             }
             sunLight=new GameObject("Skylight").AddComponent<Light2D>();sunLight.lightType=Light2D.LightType.Global;
             foreach(var lamp in Map.lights){
-                var light=Instantiate(point,transform);light.transform.position=new Vector3(lamp.x,lamp.y,-.25f)/P;
+                var light=Instantiate(point,outside.transform);light.transform.position=new Vector3(lamp.x,lamp.y,-.25f)/P;
                 light.pointLightOuterRadius=lamp.radius/P; light.pointLightInnerRadius=.22f;
                 var halo=Paint("Halo",15,flat);float scale=lamp.radius/83f;
                 halo.transform.localScale=Vector3.one*scale;Pin(halo,lamp.x,lamp.y-58*scale);
@@ -105,7 +110,7 @@ namespace Deepwyn
         void Update()
         {
             float dt=Time.deltaTime;age+=dt;
-            input.Poll();Player.Sample();Player.Animate(dt);View.Track(Player,Map,dt);
+            input.Poll();Interact(dt);Player.Sample();Player.Animate(dt);View.Track(Player,Map,dt);
             Hour=Mathf.Repeat(Hour+dt/Settings.daySeconds,1);
             Light=Settings.daylight.Evaluate(Hour);
             Cave=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1470,1680,Player.Pixel.x));
@@ -113,7 +118,7 @@ namespace Deepwyn
             Rain=Mathf.MoveTowards(Rain,RainOverride>=0?RainOverride:Mathf.Max(Settings.rain,weather),dt*.38f);
             Wind=Settings.wind.Evaluate(Mathf.Repeat(age*.079f,1))+Rain*.6f;
             Shader.SetGlobalFloat("_Breeze",Wind*1.35f);
-            Sky();LightSources();fx.Tick(dt);sounds.Tick(dt);
+            if(Inside)IndoorLight();else{Sky();LightSources();fx.Tick(dt);}sounds.Tick(dt);
         }
         void Sky()
         {
@@ -142,13 +147,14 @@ namespace Deepwyn
                 mist[i].enabled=Settings.quality!=Detail.Low||i<3;
             }
             var tint=Color.Lerp(Settings.illumination.Evaluate(Hour),new Color(.49f,.57f,.7f),Rain*.55f);
-            sunLight.color=Color.Lerp(tint,new Color(.42f,.52f,.83f),Cave);sunLight.intensity=1;
+            sunLight.color=Color.Lerp(tint,new Color(.42f,.52f,.83f),Cave);sunLight.intensity=1;Streets(tint);
             foreach(var (e,s) in scenery){
                 if(e.depth!=1)Pin(s,e.x+(x-256)*(1-e.depth),e.y);
                 switch(e.kind){
                     case "wind":s.color=tint;break;
                     case "front":s.color=new Color(tint.r*.45f,tint.g*.5f,tint.b*.65f);break;
                     case "ridge":s.color=new Color(tint.r,tint.g,tint.b,.65f);break;
+                    case "district":s.color=new Color(tint.r,tint.g,tint.b,.63f);break;
                     case "distance":s.color=new Color(tint.r,tint.g,tint.b,.81f);break;
                     case "mid":s.color=new Color(tint.r,tint.g,tint.b,.73f);break;
                     case "cave":s.color=Color.Lerp(new Color(.62f,.72f,.9f),Color.white,Light);break;
@@ -158,11 +164,19 @@ namespace Deepwyn
         void LightSources()
         {
             int q=(int)Settings.quality,budget=1+q*2,shadows=q==3?2:q==2?1:0;
+            // Give the nearest sources the active shadow and light slots.
+            for(int i=0;i<budget;i++){
+                int best=i;
+                float Cost(Valley.Lantern a)=>Mathf.Abs(a.x-View.center.x)+(a.type=="window"?30:0);
+                for(int j=i+1;j<lanterns.Count;j++)
+                    if(Cost(lanterns[j].data)<Cost(lanterns[best].data))best=j;
+                if(best!=i){var tmp=lanterns[i];lanterns[i]=lanterns[best];lanterns[best]=tmp;}
+            }
             foreach(var (data,l,halo) in lanterns){
                 bool visible=Mathf.Abs(data.x-View.center.x)<View.size.x*.5f+data.radius;
                 bool quartz=data.type=="quartz";
                 float flicker=quartz?1:.92f+.06f*Mathf.Sin(age*8+data.x)+.08f*Mathf.Sin(age*13+data.y);
-                float energy=(data.x>1500?.93f:1-Light*.73f)*flicker;
+                float energy=(data.x>1500||data.type=="fire"&&data.x<0?.93f:data.x<0?Mathf.Lerp(.95f,.04f,Light):1-Light*.73f)*flicker;
                 Color color=quartz?new Color(.19f,.94f,1):new Color(1,.50f,.13f);
                 halo.enabled=visible;
                 if(!visible){l.enabled=false;continue;}
@@ -173,6 +187,6 @@ namespace Deepwyn
                 l.shadowsEnabled=!quartz&&shadows-->0;l.shadowIntensity=.34f+.31f*(1-Light);
             }
         }
-        void OnDestroy(){if(Settings)Destroy(Settings);}
+        void OnDestroy(){if(cloth)Destroy(cloth);if(Settings)Destroy(Settings);}
     }
 }

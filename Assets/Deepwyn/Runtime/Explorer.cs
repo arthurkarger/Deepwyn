@@ -10,8 +10,10 @@ namespace Deepwyn
         Controls input;
         ContactFilter2D terrain;
         readonly RaycastHit2D[] hits=new RaycastHit2D[5];
-        SpriteRenderer view,shadow;
-        Sprite[][] frames;
+        SpriteRenderer view,shadow,embroidery;
+        public bool Locked {get;set;}
+        bool indoors;
+        Sprite[][] frames,trim;
         Valley.Cycle[] clips;
         Valley route;
         float grace,queued,lockGround,landTime,turnTime,age,stride,lastX;
@@ -32,21 +34,31 @@ namespace Deepwyn
             capsule.sharedMaterial=new PhysicsMaterial2D("Suede"){friction=0,bounciness=0};
             terrain=new ContactFilter2D{useTriggers=false}; terrain.SetLayerMask(1<<8);
             clips=map.clips;
-            frames=new Sprite[clips.Length][];
+            frames=new Sprite[clips.Length][];trim=new Sprite[clips.Length][];
+            var extra=Resources.LoadAll<Sprite>("Deepwyn/Art/TTrim");
             var all=Resources.LoadAll<Sprite>("Deepwyn/Art/Explorer");
             for(int i=0;i<clips.Length;i++) {
-                frames[i]=new Sprite[clips[i].count];
+                frames[i]=new Sprite[clips[i].count];trim[i]=new Sprite[clips[i].count];
                 for(int j=0;j<frames[i].Length;j++){
                     string id=clips[i].name+"_"+j;
                     frames[i][j]=System.Array.Find(all,s=>s.name==id);
-                    if(!frames[i][j])throw new System.Exception("Missing frame "+id);
+                    trim[i][j]=System.Array.Find(extra,s=>s.name=="trim_"+id);
+                    if(!frames[i][j]||!trim[i][j])throw new System.Exception("Missing frame "+id);
                 }
             }
             view=new GameObject("Pose").AddComponent<SpriteRenderer>();
             view.transform.SetParent(transform,false); view.sharedMaterial=material; view.sortingOrder=18;
+            embroidery=new GameObject("Seams").AddComponent<SpriteRenderer>();
+            embroidery.transform.SetParent(view.transform,false);embroidery.sharedMaterial=material;embroidery.sortingOrder=19;
             shadow=new GameObject("Contact").AddComponent<SpriteRenderer>();
             shadow.sharedMaterial=material;shadow.sprite=Resources.Load<Sprite>("Deepwyn/Art/Shadow");shadow.sortingOrder=16;
             lastX=Pixel.x;
+        }
+        public void Warp(Vector2 pixel,bool inRoom)
+        {
+            indoors=inRoom;
+            body.linearVelocity=Vector2.zero;body.position=pixel/P;transform.position=pixel/P;
+            grace=queued=landTime=turnTime=lockGround=stride=0; grounded=true;lastX=pixel.x;
         }
         public void Sample()
         {
@@ -54,6 +66,7 @@ namespace Deepwyn
         }
         void FixedUpdate()
         {
+            if(Locked){body.linearVelocity=Vector2.zero;return;}
             float dt=Time.fixedDeltaTime;
             Vector2 v=body.linearVelocity;
             bool was=grounded;
@@ -83,7 +96,7 @@ namespace Deepwyn
         {
             var pos=Pixel;
             view.transform.position=new Vector3(Mathf.Round(pos.x),Mathf.Round(pos.y),0)/P;
-            shadow.transform.position=new Vector3(Mathf.Round(pos.x),Mathf.Round(route.Height(pos.x))-3,0)/P;
+            shadow.transform.position=new Vector3(Mathf.Round(pos.x),Mathf.Round(indoors?0:route.Height(pos.x))-3,0)/P;
             if(Mathf.Abs(input.axis)>.2f&&input.axis*face<0){face=-face;turnTime=.135f;}
             landTime-=dt;turnTime-=dt;
             float speed=Mathf.Abs(Speed);
@@ -100,7 +113,7 @@ namespace Deepwyn
             } else if(mode==0||mode==4)frame%=cycle.count;
             else frame=Mathf.Min(cycle.count-1,frame);
             lastX=pos.x;
-            view.sprite=frames[mode][frame];view.flipX=face<0;
+            view.sprite=frames[mode][frame];embroidery.sprite=trim[mode][frame];view.flipX=embroidery.flipX=face<0;
         }
         void OnDestroy(){if(capsule)Destroy(capsule.sharedMaterial);if(shadow)Destroy(shadow.gameObject);}
     }

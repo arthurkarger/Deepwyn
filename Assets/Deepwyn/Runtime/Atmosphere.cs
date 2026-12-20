@@ -58,6 +58,11 @@ namespace Deepwyn
             var e=new ParticleSystem.EmitParams{position=new Vector3(x/16,y/16,0)};
             ps.Emit(e,1);
         }
+        public void ClearWeather()
+        {
+            leaves.Clear();dust.Clear();drops.Clear();smoke.Clear();fireflies.Clear();cinders.Clear();
+            for(int i=0;i<life.Length;i++)if(life[i]>0){life[i]=0;pool.Release(ripples[i]);}
+        }
         public void Tick(float dt)
         {
             var c=scene.View.center;float w=scene.View.size.x,h=scene.View.size.y;
@@ -71,6 +76,10 @@ namespace Deepwyn
                 if(Random.value<q*.35f)Emit(dust,x,scene.Map.Height(x)+Random.Range(3, outside?22:132));
                 if(outside&&Random.value<q*.27f*(1-scene.Light))Emit(fireflies,x,Random.Range(9,59));
                 if(Mathf.Abs(c.x-284)<w*.5f+31&&Random.value<.15f*q)Emit(smoke,284,95);
+                if(c.x<w*.5f){
+                    foreach(var stack in scene.City.smoke)
+                        if(Mathf.Abs(c.x-stack.x)<w*.5f+25&&Random.value<q*.14f)Emit(smoke,stack.x,stack.y);
+                }
                 if(Random.value<.8f*q){
                     var l=scene.Map.lights[Random.Range(0,scene.Map.lights.Length)];
                     if(l.type=="fire"&&Mathf.Abs(l.x-c.x)<w*.5f)Emit(cinders,l.x,l.y);
@@ -81,7 +90,7 @@ namespace Deepwyn
                     float u=c.x+Random.Range(-w*.5f,w*.5f+48);
                     if(u<1505)Emit(drops,u,c.y+h*.57f);
                 }
-                if(x<1438&&Random.value<scene.Rain*q){
+                if(Town.RiverOrLake(x)&&Random.value<scene.Rain*q){
                     for(int j=0;j<life.Length;j++)if(life[j]<=0){
                         life[j]=.28f;var s=ripples[j]=pool.Get();s.transform.position=new Vector3(x,-14,0)/16;break;
                     }
