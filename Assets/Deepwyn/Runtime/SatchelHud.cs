@@ -10,6 +10,7 @@ namespace Deepwyn
         const string Art="Deepwyn/Art/";
         readonly Texture2D icons=Resources.Load<Texture2D>(Art+"DItems"),
             wood=Resources.Load<Texture2D>(Art+"DPanel"),slot=Resources.Load<Texture2D>(Art+"DSlot"),
+            blade=Resources.Load<Texture2D>(Art+"DGuard"),
             button=Resources.Load<Texture2D>(Art+"DButton");
         readonly Expedition game;
         readonly ValleyScene world;
@@ -23,6 +24,8 @@ namespace Deepwyn
         Vector2 origin,last,start,worldAim;
         string notice="";
         GUIStyle font;
+        public bool Talking,Advance,Attack,Roll,Dive;
+        Rect sword,roll;
         Rect bar,pack,mine,torch,service,safe;
         public bool Open {get;private set;}
         public bool Dig {get;private set;}
@@ -77,6 +80,8 @@ namespace Deepwyn
             float s=.133f*h;
             mine=new Rect(safe.xMax-1.46f*s,safe.yMax-3.48f*s,s,s);
             torch=new Rect(safe.xMax-2.64f*s,safe.yMax-3.48f*s,s,s);
+            sword=new Rect(safe.xMax-(AtMine?3.87f:1.46f)*s,safe.yMax-3.48f*s,s,s);
+            roll=new Rect(safe.xMax-(AtMine?3.87f:2.64f)*s,safe.yMax-(AtMine?4.69f:3.48f)*s,s,s);
             service=new Rect(safe.center.x-h*.197f,safe.yMax-h*.335f,h*.394f,h*.09f);
             unit=Mathf.Min(h*.85f/158,safe.width*.94f/244);
             origin=safe.center-new Vector2(122,79)*unit+Vector2.down*(1-fade)*h*.025f;
@@ -111,6 +116,10 @@ namespace Deepwyn
             if(pack.Contains(p)){Toggle();return;}
             if(world.Room==1&&service.Contains(p)){game.Service();return;}
             for(int i=0;i<5;i++)if(Quick(i).Contains(p)){Select(i);return;}
+            if(mobile&&!world.Inside){
+                if(sword.Contains(p)){Attack=true;Dive=p.y>sword.y+sword.height*.65f;return;}
+                if(roll.Contains(p)){Roll=true;return;}
+            }
             if(!AtMine)return;
             if(mobile&&mine.Contains(p)){
                 if(mineId>=0)return;
@@ -167,7 +176,7 @@ namespace Deepwyn
         public bool Consumes(Vector2 screen)
         {
             var p=GUIPos(screen);
-            return Open||Time.time-openedAt<.06f||bar.Contains(p)||pack.Contains(p)||world.Room==1&&service.Contains(p)
+            return Talking||mobile&&!world.Inside&&(sword.Contains(p)||roll.Contains(p))||Open||Time.time-openedAt<.06f||bar.Contains(p)||pack.Contains(p)||world.Room==1&&service.Contains(p)
                 ||AtMine&&(mine.Contains(p)||torch.Contains(p)||AimArea(p));
         }
         public void Poll()
@@ -175,6 +184,16 @@ namespace Deepwyn
             fade=Mathf.MoveTowards(fade,Open?1:0,Time.unscaledDeltaTime*8);Layout();
             Dig=Place=ButtonAim=Guided=false;
             var k=Keyboard.current;
+            Attack=Roll=Dive=Advance=false;
+            if(Talking){
+                Advance=k!=null&&(k.eKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame);
+                if(mobile){foreach(var t in Touch.activeTouches)if(t.phase==Phase.Began)Advance=true;}
+                else if(Mouse.current!=null)Advance|=Mouse.current.leftButton.wasPressedThisFrame;
+                return;
+            }
+            if(k!=null&&!Open&&!world.Inside){
+                Attack=k.jKey.wasPressedThisFrame;Dive=k.sKey.isPressed;Roll=k.kKey.wasPressedThisFrame;
+            }
             if(k!=null){
                 if(k.tabKey.wasPressedThisFrame||Open&&k.escapeKey.wasPressedThisFrame)Toggle();
                 if(!Open){
@@ -207,7 +226,7 @@ namespace Deepwyn
                 deflection=Aim-world.Player.Pixel-new Vector2(0,14);
             }
             Dig|=mineId>=0||aimId>=0&&bag.Equipped.id==Satchel.Pick;
-            if(Open)Dig=Place=false;
+            if(Open||Roll||Attack)Dig=Place=false;
         }
         void Text(Rect r,string label,float height,Color color,TextAnchor anchor=TextAnchor.MiddleCenter,bool wrap=false)
         {
@@ -250,6 +269,13 @@ namespace Deepwyn
             if(!Open){
                 for(int i=0;i<5;i++)Cell(Quick(i),i,bag.Selected==i);
                 GUI.DrawTexture(pack,slot);Icon(Inset(pack,.08f),11);
+                if(mobile&&!world.Inside){
+                    GUI.color=new Color(1,1,1,.82f);
+                    GUI.DrawTexture(sword,slot);GUI.DrawTexture(roll,slot);
+                    GUI.DrawTextureWithTexCoords(Inset(sword,.08f),blade,new Rect(0,0,.5f,1));
+                    GUI.DrawTextureWithTexCoords(Inset(roll,.08f),blade,new Rect(.5f,0,.5f,1));
+                    GUI.color=Color.white;
+                }
                 if(mobile&&AtMine){
                     GUI.DrawTexture(mine,slot);
                     var knob=Inset(mine,.1f);

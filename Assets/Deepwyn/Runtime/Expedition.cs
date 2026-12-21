@@ -41,9 +41,10 @@ namespace Deepwyn
             string journal=Path.Combine(Application.persistentDataPath,"Deepwyn-3.sav");
             bool legacy=File.Exists(journal)||File.Exists(journal+".bak");
             grid=new MineGrid(Resources.Load<TextAsset>(legacy?"Deepwyn/Depths":"Deepwyn/Depths035").text);
+            var sites=Landmark.Place(grid);
             save=new ExpeditionSave(legacy?journal:Path.Combine(Application.persistentDataPath,"Deepwyn-035.sav"));
             loaded=save.Load(grid,Bag);
-            terrain=new MineTerrain(scene,grid,outside,lit,flat,point);
+            terrain=new MineTerrain(scene,grid,outside,lit,flat,point,sites);
             items=new LooseItems(this,scene,flat);
             UI=new SatchelHud(this,scene,Bag,control.mobile);
             var events=new GameObject("Stone echoes");events.transform.SetParent(scene.transform,false);
@@ -147,6 +148,17 @@ namespace Deepwyn
                 life[k]=Random.Range(.14f,.32f);
             }
         }
+        public void Straw(Vector2 point,int direction,int force)
+        {
+            for(int i=0;i<force+3;i++){
+                int k=cursor++%flecks.Length;
+                var f=flecks[k];f.enabled=true;f.sprite=chips[i==0?7:0];
+                f.transform.position=point/16;f.color=new Color(1,.83f,.52f);
+                f.transform.localScale=Vector3.one*(i==0?.89f:.53f);
+                speed[k]=new Vector2(direction*Random.Range(.7f,1.9f)*force,Random.Range(.5f,3.6f));
+                life[k]=Random.Range(.08f,.19f);
+            }
+        }
         void Impact()
         {
             var core=MineTerrain.Pixel(target);
@@ -184,9 +196,9 @@ namespace Deepwyn
         void Cancel(){player.Swing=target=-1;timer=0;struck=false;}
         public void Tick(float dt,bool changing)
         {
-            if(!changing)player.Locked=UI.Open;
+            if(!changing)player.Locked=UI.Open||UI.Talking;
             if((autoSave-=dt)<=0&&!changing)Flush();
-            if(changing||UI.Open||world.Inside||player.Pixel.x<Left-64){
+            if(changing||UI.Open||UI.Talking||player.Sword.Busy||world.Inside||player.Pixel.x<Left-64){
                 Cancel();terrain.Mark(-1,false);return;
             }
             int aim=target>=0&&!struck?target:AimCell();

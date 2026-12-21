@@ -6,6 +6,9 @@ namespace Deepwyn
     sealed class CavernAir
     {
         readonly AudioSource air;
+        readonly AudioSource[] beds=new AudioSource[4];
+        readonly AudioClip chain,whistle;
+        float rare=7;
         readonly AudioEchoFilter echo;
         readonly AudioReverbFilter reverb;
         readonly MineGrid map;
@@ -21,6 +24,13 @@ namespace Deepwyn
             scene=world;game=owner;map=grid;this.atlas=atlas;
             var go=new GameObject("Cave draft");go.transform.SetParent(outside,false);
             air=go.AddComponent<AudioSource>();air.clip=Resources.Load<AudioClip>("Deepwyn/Audio/draft");air.loop=true;air.volume=0;
+            chain=Resources.Load<AudioClip>("Deepwyn/Audio/links");
+            whistle=Resources.Load<AudioClip>("Deepwyn/Audio/whistle");
+            var names=new[]{"shoring","rill","mycelium","quartz"};
+            for(int i=0;i<4;i++){
+                var track=beds[i]=go.AddComponent<AudioSource>();track.playOnAwake=false;
+                track.clip=Resources.Load<AudioClip>("Deepwyn/Audio/"+names[i]);track.loop=true;track.volume=0;
+            }
             echo=sounds.gameObject.AddComponent<AudioEchoFilter>();echo.decayRatio=.22f;echo.dryMix=1;echo.enabled=false;
             reverb=sounds.gameObject.AddComponent<AudioReverbFilter>();reverb.reverbPreset=AudioReverbPreset.Cave;
             reverb.reverbPreset=AudioReverbPreset.User;reverb.dryLevel=0;reverb.enabled=false;
@@ -45,18 +55,30 @@ namespace Deepwyn
                         }
                     }
                     volume=space/36f;
-                    echo.delay=51+volume*121;echo.wetMix=.032f+volume*.092f;
-                    reverb.decayTime=.35f+volume*1.6f;reverb.room=-2450+volume*1230;
+                    echo.wetMix=.032f+volume*.092f;reverb.room=-2450+volume*1230;
                     if(!air.isPlaying)air.Play();
                 }else{
-                    air.Stop();
+                    air.Stop();air.volume=0;foreach(var track in beds){track.Stop();track.volume=0;}
                     for(int i=0;i<motes.Length;i++){motes[i].enabled=false;life[i]=0;}
                 }
             }
             if(center<0)return;
-            air.volume=Mathf.Lerp(air.volume,.14f+volume*.28f,dt*2);
+            var region=Regions.Sample(p.x,p.y);
+            echo.delay=Mathf.Lerp(echo.delay,51+volume*121+region.Gems*30,dt*3);
+            reverb.decayTime=Mathf.Lerp(reverb.decayTime,.35f+volume*1.6f+.52f*region.Wet+.85f*region.Gems,dt*2);
+            air.volume=Mathf.Lerp(air.volume,.11f+volume*.19f+region.Rock*.12f,dt*2);
+            for(int i=0;i<4;i++){
+                var track=beds[i];
+                track.volume=Mathf.MoveTowards(track.volume,region.Channel(i)*.32f,dt*.21f);
+                if(track.volume>0&&!track.isPlaying)track.Play();
+                if(track.volume==0&&track.isPlaying)track.Stop();
+            }
+            if((rare-=dt)<=0){
+                rare=Random.Range(11,25);
+                air.PlayOneShot(region.Mine>.4f?chain:whistle,.54f);
+            }
             if((timer-=dt)<=0){
-                timer=Random.Range(1.2f,3.6f);
+                timer=Random.Range(1.2f,3.6f)*(1-.58f*region.Wet);
                 bool slide=Random.value<.24f;
                 int x=center%Width+Random.Range(-7,8),y=center/Width;
                 for(int k=0;k<8;k++){

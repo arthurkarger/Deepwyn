@@ -30,7 +30,11 @@ namespace Deepwyn.Editor
         {
             if(!Application.isBatchMode)EditorApplication.delayCall+=FirstOpen;
         }
-        static bool Ready()=>File.Exists(Prefab)&&AssetDatabase.LoadAllAssetsAtPath(Art+"DBeds.png").OfType<Sprite>().Count()==256&&AssetDatabase.LoadAllAssetsAtPath(Art+"DVeins.png").OfType<Sprite>().Count()==100&&AssetDatabase.LoadAllAssetsAtPath(Art+"Fittings.png").OfType<Sprite>().Any(s=>s.name=="Fit_HearthGlow");
+        static bool Ready()=>File.Exists(Prefab)
+            &&AssetDatabase.LoadAllAssetsAtPath(Art+"DBlade.png").OfType<Sprite>().Count()==88
+            &&AssetDatabase.LoadAllAssetsAtPath(Art+"DGalleries.png").OfType<Sprite>().Count()==84
+            &&AssetDatabase.LoadAllAssetsAtPath(Art+"DPeople.png").OfType<Sprite>().Count()==56
+            &&AssetDatabase.LoadAllAssetsAtPath(Art+"DBeds.png").OfType<Sprite>().Count()==256&&AssetDatabase.LoadAllAssetsAtPath(Art+"DVeins.png").OfType<Sprite>().Count()==100&&AssetDatabase.LoadAllAssetsAtPath(Art+"Fittings.png").OfType<Sprite>().Any(s=>s.name=="Fit_HearthGlow");
         static void FirstOpen()
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode)return;
@@ -52,6 +56,7 @@ namespace Deepwyn.Editor
         }
         static Sprite ArtSprite(string id)=>Get<Sprite>(Art+id+".png");
         static readonly Dictionary<string,(int width,int height,int columns,int rows)> Sheets=new(){
+            {"DBlade",(80,64,8,11)},{"DGalleries",(96,80,4,21)},{"DPeople",(64,40,8,7)},
             {"DSwing",(80,64,8,5)},{"DStone",(16,16,16,16)},{"DEdge",(16,16,16,16)},
             {"DBeds",(16,16,16,16)},{"DVeins",(16,16,20,5)},{"DMark",(20,20,16,1)},{"DShards",(8,8,12,1)},{"DChip",(16,16,4,1)},{"DDrop",(12,12,11,1)},{"DFire",(16,24,6,1)},{"DRelief",(48,64,12,1)}
         };
@@ -97,7 +102,7 @@ namespace Deepwyn.Editor
                     for(int row=0;row<spec.rows;row++)for(int col=0;col<spec.columns;col++){
                         string id=key+"_"+(row*spec.columns+col);
                         var before=Array.Find(old,a=>a.name==id);
-                        var pivot=new Vector2(.5f,key=="DFire"?0:key=="DSwing"?.25f:.5f);
+                        var pivot=new Vector2(.5f,(key=="DFire"||key=="DPeople"||key=="DGalleries")?0:(key=="DSwing"||key=="DBlade")?.25f:.5f);
                         frames.Add(new SpriteRect{name=id,rect=new Rect(col*spec.width,(spec.rows-1-row)*spec.height,spec.width,spec.height),
                             alignment=SpriteAlignment.Custom,pivot=pivot,spriteID=before==null?GUID.Generate():before.spriteID});
                     }
@@ -119,7 +124,7 @@ namespace Deepwyn.Editor
             var platform=atlas.GetPlatformSettings("DefaultTexturePlatform");
             platform.textureCompression=TextureImporterCompression.Uncompressed;atlas.SetPlatformSettings(platform);
             var existing=atlas.GetPackables();if(existing.Length>0)atlas.Remove(existing);
-            atlas.Add(new[]{"Fittings","TSilk","TSilkGlow","TSpring","TLightGlow","DStone","DBeds","DEdge","DMark","DVeins","DShards","DSwing","DChip","DRelief","DFire","DDrop","Explorer","TTrim","TGarden","TCart","TCrates","TBench","TLight","TMarket","TPot","TWell","TFringe0","TFringe1","TFringe2","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
+            atlas.Add(new[]{"Fittings","TSilk","TSilkGlow","TSpring","TLightGlow","DStone","DBeds","DEdge","DMark","DVeins","DShards","DSwing","DBlade","DGalleries","DPeople","DChip","DRelief","DFire","DDrop","Explorer","TTrim","TGarden","TCart","TCrates","TBench","TLight","TMarket","TPot","TWell","TFringe0","TFringe1","TFringe2","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
             var houses=Directory.GetFiles(Art,"*.png").Select(p=>Path.GetFileNameWithoutExtension(p))
                 .Where(id=>id.StartsWith("THouse")||id.StartsWith("TGate")||id.StartsWith("TChurch")
                     ||id.StartsWith("THome")||id.StartsWith("TOutfit")||id.StartsWith("TForge")
@@ -207,13 +212,21 @@ namespace Deepwyn.Editor
             foreach(var sheet in Sheets){
                 var sprites=AssetDatabase.LoadAllAssetsAtPath(Art+sheet.Key+".png").OfType<Sprite>().ToArray();
                 if(sprites.Length!=sheet.Value.columns*sheet.Value.rows)throw new InvalidDataException(sheet.Key);
+                var names=sprites.Select(s=>s.name).ToHashSet();
+                for(int n=0;n<sprites.Length;n++)
+                    if(!names.Contains(sheet.Key+"_"+n))throw new InvalidDataException(sheet.Key+" missing "+n);
+                var importer=(TextureImporter)AssetImporter.GetAtPath(Art+sheet.Key+".png");
+                if(importer.filterMode!=FilterMode.Point||importer.spritePixelsPerUnit!=16||importer.mipmapEnabled)
+                    throw new InvalidDataException(sheet.Key+" sampling");
             }
-            foreach(string name in new[]{"earth","strike","metal","chime","crumble","gather","kindle","satchel","shift","snap","seep","slip","coke","cupric","fissure","golden","tinkle","draft"})
+            foreach(string name in new[]{"earth","strike","metal","chime","crumble","gather","kindle","satchel","shift","snap","seep","slip","coke","cupric","fissure","golden","tinkle","draft",
+                "swipe","straw","voice0","voice1","voice2","voice3","voice4","voice5","shoring","rill","mycelium","quartz","links","whistle"})
                 Get<AudioClip>(Data+"Audio/"+name+".ogg");
-            foreach(string name in new[]{"DPanel","DSlot","DButton","DItems"})ArtSprite(name);
+            foreach(string name in new[]{"DPanel","DSlot","DButton","DItems","DGuard"})ArtSprite(name);
             TownChecks.Run(city,map);
             DepthChecks.Run(File.ReadAllText(Data+"Depths.txt"));
             DepthChecks.Run(File.ReadAllText(Data+"Depths035.txt"));
+            SilenceChecks.Run(File.ReadAllText(Data+"Depths.txt"),File.ReadAllText(Data+"Depths035.txt"));
             CheckDigCollision();
             Debug.Log("Deepwyn: imports OK, "+poses.Count+" poses.");
         }

@@ -6,8 +6,42 @@ namespace Deepwyn.Editor
     public static class DepthChecks
     {
         static void Check(bool ok,string issue){if(!ok)throw new InvalidDataException("Depths: "+issue);}
+        static void CheckGuidance()
+        {
+            var grid=new MineGrid(new string('2',Size));
+            var bag=new Satchel(480);
+            int start=Index(90,45);
+            for(int h=0;h<3;h++)grid.Stone[start-h*Width]=0;
+            foreach(int dir in new[]{1,-1})for(int x=0;x<32;x++){
+                int cur=start+x*dir;
+                for(int hit=0;hit<4;hit++){
+                    int i=grid.Guide(X(cur),Y(cur)-7.6f,dir,.11f,48);
+                    Check(i==cur+dir||i==cur+dir-Width,"tunnel face");
+                    Check(grid.Hit(i,bag,1,4,null)>=0,"guide miss");
+                }
+                Check(!grid.Solid(cur+dir)&&!grid.Solid(cur+dir-Width)&&grid.Solid(cur+dir+Width),"clearance");
+            }
+            Check(bag.Equipped.wear==224,"one charge per strike");
+            for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
+                if(dx==0&&dy==0)continue;
+                for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)grid.Stone[start+y*Width+x]=0;
+                int focus=start+dy*Width+dx;
+                grid.Stone[focus]=2;
+                Check(grid.Guide(X(start),Y(start)-14,dx,-dy,48)==focus,"guided bearing");
+            }
+            var light=new MineLighting(grid);
+            for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++)
+                grid.Stone[start+y*Width+x]=(byte)(x==0&&y==0?0:2);
+            light.Visit(start);
+            Check(light.Sight[start+3]==0,"sealed chamber");
+            grid.Stone[start+1]=grid.Stone[start+2]=grid.Stone[start+3]=0;
+            light.Visit(start,true);
+            Check(light.Sight[start+3]==28,"opening admits light");
+        }
+
         public static void Run(string map)
         {
+            CheckGuidance();
             var grid=new MineGrid(map);
             var bag=new Satchel(480);
             Check(!grid.Solid(Index(0,9))&&Y(Index(0,10))+8==-28,"entrance seam");

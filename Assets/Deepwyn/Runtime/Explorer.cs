@@ -11,6 +11,11 @@ namespace Deepwyn
         ContactFilter2D terrain;
         readonly RaycastHit2D[] hits=new RaycastHit2D[5];
         SpriteRenderer view,shadow,embroidery;
+        public readonly Blade Sword=new();
+        public bool Grounded=>grounded;
+        internal Sprite CurrentPose=>view.sprite;
+        internal bool LookingLeft=>view.flipX;
+        Sprite[] bladeFrames;
         public bool Locked {get;set;}
         public int Facing=>face;
         public int Swing=-1;
@@ -30,6 +35,7 @@ namespace Deepwyn
         public Vector2 Pixel => (Vector2)transform.position*P;
         public void Init(Foundation config,Controls controls,Valley map,Material material)
         {
+            bladeFrames=MineTerrain.Frames("DBlade",88);
             swings=MineTerrain.Frames("DSwing",40);
             cfg=config;input=controls;route=map;
             body=gameObject.AddComponent<Rigidbody2D>();
@@ -64,7 +70,7 @@ namespace Deepwyn
         }
         public void Warp(Vector2 pixel,bool inRoom)
         {
-            indoors=inRoom;
+            Sword.Clear();indoors=inRoom;
             body.linearVelocity=Vector2.zero;body.position=pixel/P;transform.position=pixel/P;
             grace=queued=landTime=turnTime=lockGround=stride=0; grounded=true;lastX=pixel.x;
         }
@@ -93,7 +99,11 @@ namespace Deepwyn
             float target=input.axis*(input.run?cfg.run:cfg.walk);
             float rate=Mathf.Abs(target)<.02f?cfg.brake:cfg.acceleration;
             v.x=Mathf.MoveTowards(v.x,target,dt*rate*(grounded?1:cfg.steering));
-            if(queued>0 && grace>0){
+            if(Sword.Frozen){body.linearVelocity=Vector2.zero;return;}
+            if(Sword.Busy&&(grounded||Sword.State==Move.Dodge||Sword.State==Move.Hurt))v.x=Sword.Speed;
+            if(Sword.State==Move.Dive&&!grounded&&Sword.Frame>=2)v.y=Mathf.Min(-13,v.y);
+            if(queued>0 && grace>0 && (!Sword.Busy||Sword.Strike&&Sword.Frame>=5)){
+                Sword.Clear();
                 queued=grace=landTime=0; lockGround=.11f;
                 grounded=false;v.y=cfg.jumpSpeed;
             } else if(grounded)v.y=-normal.x/normal.y*v.x-.48f;
@@ -106,7 +116,12 @@ namespace Deepwyn
             view.transform.position=new Vector3(Mathf.Round(pos.x),Mathf.Round(pos.y),0)/P;
             shadow.transform.position=new Vector3(Mathf.Round(pos.x),Mathf.Round(indoors?0:route.Height(pos.x))-3,0)/P;
             shadow.enabled=pos.x<MineGrid.Left;
-            embroidery.enabled=Swing<0;
+            embroidery.enabled=Swing<0&&Sword.State==Move.Free;
+            if(Sword.State!=Move.Free&&Swing<0){
+                contact.Hide();embroidery.enabled=false;
+                view.sprite=bladeFrames[(int)Sword.State*8+Sword.Frame];
+                face=Sword.Face;view.flipX=face<0;lastX=pos.x;turnTime=landTime=0;return;
+            }
             if(Swing>=0&&Swing%8==4)contact.Paint(Swing/8,SwingLeft,Lip-pos);
             else contact.Hide();
             if(Swing>=0){view.sprite=swings[Swing];view.flipX=SwingLeft;face=SwingLeft?-1:1;lastX=pos.x;return;}

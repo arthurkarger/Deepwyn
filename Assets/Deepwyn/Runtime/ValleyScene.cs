@@ -105,6 +105,7 @@ namespace Deepwyn
             depths=new Expedition(this,input,outside.transform,lit,flat,point,fx);
             input.hud=depths.UI;
             depths.Restore();
+            PreparePeople();
         }
         public void Options(int key)
         {
@@ -115,7 +116,7 @@ namespace Deepwyn
         void Update()
         {
             float dt=Time.deltaTime;age+=dt;
-            input.Poll();Interact(dt);
+            input.Poll();TickPeople(dt);Interact(dt);Practice(dt);
             depths.Tick(dt,passage.Changing);Player.Sample();Player.Animate(dt);View.Track(Player,Map,dt);
             Hour=Mathf.Repeat(Hour+dt/Settings.daySeconds,1);
             Light=Settings.daylight.Evaluate(Hour);

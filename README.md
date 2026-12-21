@@ -1,8 +1,23 @@
-# Deepwyn 0.3.0 · Into the Depths
+# Deepwyn 0.4.0 · Beneath the Silence
 
-[Build Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/runs/50697594537) · [Revisão do jogo](https://github.com/arthurkarger/Deepwyn/commit/6a8fbb6a63ebe19404871a5c5f400eefca3b08eb) · [Verificações](Docs/Validation.md)
+[Compilar Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) · [Validação da versão 0.4.0](Docs/Underground.md)
 
 O fluxo do Unity 6000.0.62f1 gera o artefato **Deepwyn-Android-ARM64** após uma compilação bem-sucedida. Extraia **Deepwyn.apk** do ZIP.
+
+## Espada e moradores
+
+Saia da casa dos pais e siga à esquerda, passando pela loja do pai. Antes da forja há um boneco de palha. A espada fica disponível ao ar livre e nas cavernas sem tomar um espaço da mochila. Durante um golpe, o ataque seguinte pode ser antecipado. A esquiva pode interromper a recuperação. Não há inimigos, dano provocado por moradores, comércio ou fabricação.
+
+| Ação | PC | Android |
+| --- | --- | --- |
+| Combo de três golpes | Pressione J em sequência | Toque na espada três vezes |
+| Corte no ar | J durante o salto | Toque na parte superior da espada no ar |
+| Ataque descendente | S + J no ar | Toque no terço inferior da espada ou incline o analógico para baixo e ataque no ar |
+| Esquiva | K, com A ou D para escolher o lado | Toque na espiral com o analógico na direção desejada |
+| Falar | E | Toque em Conversar |
+| Revelar ou avançar o texto | E, espaço ou clique | Toque na tela |
+
+Bento trabalha na forja, Mira fica na loja de suprimentos e Teodoro guarda os registros junto à igreja. A caminho da mina, procure uma figura encapuzada perto da ponte, Anselmo junto ao lago e Antero na boca da caverna. Volte com minério na mochila para ouvir novas falas.
 
 ## Primeira expedição
 
@@ -10,7 +25,8 @@ Siga para a direita da casa dos pais. Cruze o portão e a ponte, passe pelo lago
 
 | Ação | PC | Android |
 | --- | --- | --- |
-| Mirar e minerar | Segure o botão esquerdo sobre uma rocha próxima | Selecione a picareta e mantenha o toque no bloco ou no botão da picareta |
+| Minerar com precisão | Equipe a picareta e segure o botão esquerdo no bloco | Equipe a picareta e toque na rocha ou mantenha o dedo nela |
+| Escavar na direção da mira | Com a picareta, segure Ctrl esquerdo e o botão esquerdo do mouse | Segure o botão da picareta e arraste na direção desejada. O botão equipa a ferramenta |
 | Fixar ou retirar tocha | Botão direito perto de um apoio ou sobre a tocha | Toque no botão de tocha ou selecione a tocha e toque no local |
 | Escolher item | 1 a 5 | Toque na barra superior |
 | Abrir mochila | Tab | Toque na bolsa |
@@ -19,19 +35,13 @@ Siga para a direita da casa dos pais. Cruze o portão e a ponte, passe pelo lago
 
 Para soltar uma pilha, confirme **Descartar**. Afaste-se antes de voltar para recolhê-la. A picareta quebrada permanece na mochila. Se ficar preso, use **Voltar à entrada** na mochila. Na cidade, entre na loja à esquerda da casa dos pais e use **Repor kit** para recuperar a picareta e completar as tochas até 30. Não há custos, receitas ou energia.
 
-O jogo salva a cada 15 segundos, ao pausar e ao encerrar normalmente. **Deepwyn-3.sav** fica em Application.persistentDataPath. Cada registro contém posição, interior, itens, seleção, durabilidade, tochas, recursos soltos e setores de terreno alterados. A restauração ignora uma última gravação interrompida. O desenho fixo em **Depths.txt** usa 160 × 96 células em 60 setores. **Tools/Depths.cjs** é o desenho de autoria, **Stone.cjs** e **Explorer.cjs** geram os sprites e **DepthAudio.cjs** sintetiza os efeitos.
+O jogo salva a cada 15 segundos, ao pausar e ao encerrar normalmente. Os arquivos ficam em **Application.persistentDataPath**. Quem já tem **Deepwyn-3.sav** conserva o traçado da mina anterior e recebe os novos gráficos e controles. Partidas novas usam **Deepwyn-035.sav** e a geografia ampliada de **Depths035.txt**. Essa separação impede que setores antigos sejam sobrepostos a um mapa diferente. Cada registro contém posição, interior, itens, seleção, durabilidade, tochas, recursos soltos e setores de terreno alterados. A restauração ignora uma última gravação interrompida. Cada desenho fixo usa 160 × 96 células em 60 setores. **Tools/Depths.cjs** é o desenho de autoria, **Seams.cjs**, **Galleries.cjs** e **Explorer.cjs** geram os novos sprites. **CavernAudio.cjs** sintetiza os novos sons.
 
 ## Cidade e vale
 
 A partida começa na porta da casa dos pais. À esquerda, procure a placa com uma espada sobre a vitrine da loja da família. A rua sobe até a praça do mercado, o poço, a igreja e o bairro dos artesãos. À direita, o portão leva à ponte de madeira e ao vale da versão 0.1.0, com a casa antiga, o lago, a floresta e a gruta.
 
-![Casa dos pais, oficinas, praça, igreja, rua residencial e ponte ao anoitecer](Docs/Town.png)
-
 Somente a casa dos pais e a loja de equipamentos têm interiores. Aproxime-se da porta no nível da rua e toque em **Entrar** ou pressione **E**. Dentro, use **Sair** ou **E** de qualquer ponto do cômodo. A transição devolve o protagonista à mesma porta. Os outros imóveis são cenográficos. A loja ainda não vende itens.
-
-![A casa com as duas camas e a lareira, e a loja com o balcão e a bancada de ferramentas](Docs/Rooms.png)
-
-As imagens acima são composições de conferência dos sprites nas posições do mapa. A luz e a água foram simuladas para comparar os horários. As capturas do jogo no aparelho ainda precisam ser verificadas.
 
 ## Abrir no Unity
 
@@ -68,17 +78,19 @@ O [fluxo exclusivo do Deepwyn](https://github.com/arthurkarger/Evergrove-unitypo
 
 ## Mapa e recursos
 
-- **Town.json** acrescenta 5.120 pixels à esquerda de **Valley.json**, na mesma escala de 16 pixels por unidade. A rua contém 12 casas distintas, a residência da família, seis comércios, a igreja, o mercado, a fonte, o poço, a ponte e dois portões com muralhas. Os pontos do terreno guiam o caminho, a colisão e a câmera.
+- **Town.json** acrescenta 12.288 pixels à esquerda de **Valley.json**, na mesma escala de 16 pixels por unidade. A rua contém 12 casas distintas, a residência da família, seis comércios, a igreja, o mercado, a fonte, o poço, a ponte e dois portões com muralhas. Os pontos do terreno guiam o caminho, a colisão e a câmera.
 - **Town.cs** agrupa as fachadas, objetos e vegetação em setores de 512 pixels. Cada setor é criado ao se aproximar e desativado ao sair da câmera com uma margem de segurança. A primeira visita carrega os sprites em memória. O exterior é ocultado durante a visita e apenas o interior em uso é instanciado. A troca ocorre sob a tela escurecida e preserva o horário e o clima.
 - **Explorer** movimenta uma cápsula com Rigidbody2D. Uma folha adicional acompanha os 45 quadros originais com detalhes do cabelo, roupa, fivela e mochila. **Controls** usa teclado e multitoque pelo Input System.
-- **Viewport** combina Cinemachine e Pixel Perfect Camera. A Render Texture recebe o mundo uma vez por quadro. **Glasswater** amostra a imagem refletida sobre o rio, o lago, as poças na rua e as águas da gruta. A chuva amplia as poças.
+- **Viewport** combina Cinemachine e Pixel Perfect Camera. A Render Texture recebe o mundo uma vez por quadro. **Glasswater** reflete toda a margem da superfície e se dissolve na boca da gruta. Os interiores e as galerias ficam fora da máscara de água.
 - **ValleyScene** gerencia o Tilemap em blocos, as luzes 2D, os materiais e as sombras. O orçamento de luzes locais no exterior é de 1, 3, 5 ou 7 para Baixo, Médio, Alto ou Ultra. Máscaras de janela independentes mantêm as fachadas legíveis. **Cloth** desloca o tecido das bandeiras e roupas conforme o vento.
 - **Atmosphere** usa emissores com limites de partículas e reutiliza os respingos. **Soundscape** controla 18 faixas e efeitos originais. O balanço estéreo e o ganho variam com a distância horizontal. O som dos passos muda na ponte, nas ruas de pedra e dentro dos cômodos.
 
 ## Manutenção da arte
 
+Para a 0.4.0, execute na raiz `node Tools/Explorer.cjs` (chama **Blade.cjs**), `node Tools/Settlers.cjs`, `node Tools/Relics.cjs` e `node Tools/SilenceAudio.cjs` para reproduzir as folhas e os sons. Valide com `node Tools/CheckSilence.cjs`. Mantenha a ordem das linhas de DBlade e DGalleries sincronizada com os enums Move e Relic.
+
 Os PNG, mapas e sons já estão prontos em **Assets/Deepwyn/Resources/Deepwyn**. A autoria fica em **Tools**. Com Node.js e pngjs 7, execute `node Tools/CheckTown.cjs` para conferir o mapa sem alterar os recursos.
 
-A lista **family** em **Tools/Town.cjs** reúne a fachada, o interior e as posições da porta, janela, chaminé e ponto de chegada de cada imóvel da família. Para substituir uma fachada em uma futura reforma, mantenha o pivô no centro da base, use o mesmo nome com o sufixo **Glow** para a máscara e ajuste o deslocamento da porta em pixels. Registre a nova normal em **Tools/Normals.cjs**. Execute **Town.cjs**, **Normals.cjs** e **CheckTown.cjs** nessa ordem e reimporte a arte com **Deepwyn → Prepare Valley**.
+As listas **rooms** e **row** em **Tools/Town.cjs** definem a rua e as portas. **Tools/Buildings.cjs** desenha as fachadas e **Tools/Rooms.cjs** organiza os ambientes por peça. Para substituir uma fachada em uma futura reforma, mantenha o pivô no centro da base, use o mesmo nome com o sufixo **Glow** para a máscara e ajuste o deslocamento da porta em pixels. Registre a nova normal em **Tools/Normals.cjs**. Execute **Town.cjs**, **Normals.cjs** e **CheckTown.cjs** nessa ordem e reimporte a arte com **Deepwyn → Prepare Valley**.
 
 **TownSound.cjs** sintetiza os nove efeitos da cidade com FFmpeg. As ferramentas da prévia antiga em **Tools/Preview** continuam disponíveis para a versão 0.1.0. O APK desta atualização usa o projeto Unity diretamente.

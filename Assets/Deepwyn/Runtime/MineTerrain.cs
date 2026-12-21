@@ -20,6 +20,7 @@ namespace Deepwyn
         public static Vector2 Pixel(int i)=>new Vector2(X(i),Y(i));
         readonly MineGrid grid;
         readonly MineLighting light;
+        readonly Gallery gallery;
         readonly Material lit,flat;
         readonly Tile[] blocks,beds,edges,veins,cracks,relief;
         readonly Sprite[] outlines=Frames("DMark",16);
@@ -63,10 +64,11 @@ namespace Deepwyn
             var s=new GameObject(name).AddComponent<SpriteRenderer>();s.transform.SetParent(root,false);
             s.sharedMaterial=material;s.sprite=art;s.sortingOrder=order;return s;
         }
-        public MineTerrain(ValleyScene scene,MineGrid model,Transform parent,Material rock,Material unlit,Light2D source)
+        public MineTerrain(ValleyScene scene,MineGrid model,Transform parent,Material rock,Material unlit,Light2D source,Landmark[] sites)
         {
             world=scene;grid=model;lit=rock;flat=unlit;light=new MineLighting(grid);
             root=new GameObject("Eastern gallery").transform;root.SetParent(parent,false);
+            gallery=new Gallery(sites,grid,light,root,lit,flat);
             // Opaque backing behind deep cuts prevents the surface sky from appearing below the shore.
             curtain=Sprite.Create(Texture2D.whiteTexture,new Rect(0,0,Texture2D.whiteTexture.width,Texture2D.whiteTexture.height),new Vector2(.5f,.5f),Texture2D.whiteTexture.width,0,SpriteMeshType.FullRect);
             var backing=SpriteAt("Basalt", -41,curtain,flat);
@@ -292,6 +294,7 @@ namespace Deepwyn
             float d=Mathf.InverseLerp(12,1280,-center.y);
             Color tint=Color.Lerp(new Color(.96f,.85f,.73f),new Color(.72f,.85f,1f),Mathf.SmoothStep(0,1,d*3));
             tint=Color.Lerp(tint,new Color(.68f,.79f,.99f),Mathf.InverseLerp(.45f,1,d));
+            tint*=Gallery.Tint(Regions.Sample(center.x,center.y));
             for(int k=0;k<Profiles.Length;k++){
                 float depth=k==0?.47f:k==1?.31f:k==2?.17f:.064f;
                 float left=1596+Mathf.Round(Mathf.Max(0,center.x-1760)*depth);
@@ -323,13 +326,15 @@ namespace Deepwyn
             int count=near?Mathf.Min(lamps.Length,1+q*2):0;
             for(int j=0;j<lamps.Length;j++){cost[j]=140000;candidates[j]=-1;}
             Recesses(center,size);
+            int vein=gallery.Show(near,center,size,world.Player,clock);
+            var region=Regions.Sample(feet.x,feet.y);
             rays.color=new Color(1,1,1,world.Light*(1-world.Rain*.8f));
             for(int i=0;i<fog.Length;i++){
                 var haze=fog[i];haze.enabled=near&&q>0&&center.x>1930&&center.y<90;
                 if(!haze.enabled)continue;
                 var u=center.x+Mathf.Repeat(clock*(i+1)*2-center.x*.73f+302*i,906)-453;
                 haze.transform.position=new Vector3(Mathf.Round(u),Mathf.Round(center.y*.92f-44+i*27),0)/16;
-                haze.color=new Color(.49f,.73f,.84f,.14f);
+                haze.color=Gallery.Tint(region)*new Color(.49f,.73f,.84f,.14f+.10f*region.Wet);
             }
             FireGain=0;
             foreach(var pair in torches){
@@ -342,6 +347,7 @@ namespace Deepwyn
                 if(d<35000&&Random.value<Time.deltaTime*1.1f)fx.Smolder(X(i),Y(i)+13);
             }
             if(near)foreach(int i in crystals)if(light.Sight[i]>0)Offer(i,(Pixel(i)-world.Player.Pixel).sqrMagnitude+1700,count);
+            if(vein>=0&&count>1)Offer(vein,(Pixel(vein)-feet).sqrMagnitude+8400,count);
             for(int k=0;k<lamps.Length;k++){
                 int i=candidates[k];var l=lamps[k];var halo=halos[k];l.enabled=halo.enabled=i>=0;
                 if(i<0)continue;
@@ -350,6 +356,12 @@ namespace Deepwyn
                 l.transform.position=new Vector3(X(i),Y(i)+(crystal?0:9),-1)/16;
                 l.color=hue;l.intensity=crystal?.74f:1.55f+.1f*Mathf.Sin(clock*11+i)+.05f*Mathf.Cos(clock*17);
                 l.pointLightOuterRadius=crystal?2.6f:6.6f;
+                if(i==vein){
+                    var mix=Regions.Sample(X(i),Y(i));
+                    hue=mix.Forest>mix.Gems?new Color(.31f,.84f,.61f):new Color(.48f,.49f,.96f);
+                    l.color=hue;l.intensity=.68f+.05f*Mathf.Sin(clock*2+i);
+                    l.pointLightOuterRadius=3.4f;crystal=true;
+                }
                 l.shadowsEnabled=k==0&&q>=2;l.shadowIntensity=.55f;
                 float scale=crystal?.31f:.68f;
                 halo.transform.position=l.transform.position-Vector3.up*(58*scale/16);

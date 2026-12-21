@@ -215,6 +215,9 @@ namespace Deepwyn
         }
         void Interact(float dt)
         {
+            if(!passage.Changing&&(nearby>=0||depths.UI.Talking)){
+                door=-1;input.actionVisible=!depths.UI.Talking;return;
+            }
             if(!passage.Changing&&depths.UI.Open){input.actionVisible=false;door=-1;return;}
             if(!passage.Changing){
                 door=Inside?Room:City.Near(Player.Pixel,Map);
@@ -230,17 +233,20 @@ namespace Deepwyn
         void OnGUI()
         {
             float fade=passage.Fade;
-            if(depths!=null&&Event.current.type==EventType.Repaint&&!passage.Changing)depths.UI.Draw();
+            if(depths!=null&&Event.current.type==EventType.Repaint&&!passage.Changing){
+                if(depths.UI.Talking){DrawSpeech();return;}
+                depths.UI.Draw();
+            }
             if(!veil||Event.current.type!=EventType.Repaint)return;
             int old=GUI.depth;GUI.depth=-20;
-            if(!passage.Changing&&door>=0){
+            if(!passage.Changing&&(door>=0||nearby>=0)){
                 Rect rect=input.ActionRect();rect.y=Screen.height-rect.yMax;
                 if(label==null)label=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
                 label.fontSize=Mathf.RoundToInt(rect.height*.37f);
                 GUI.color=new Color(.97f,.75f,.43f,.83f);GUI.DrawTexture(rect,veil);
                 GUI.color=new Color(.105f,.065f,.11f,.96f);GUI.DrawTexture(new Rect(rect.x+2,rect.y+2,rect.width-4,rect.height-4),veil);
                 GUI.color=new Color(1,.9f,.69f);
-                GUI.Label(rect,(input.mobile?"":"[E]  ")+(Inside?"Sair":City.rooms[door].label+"  ·  Entrar"),label);
+                GUI.Label(rect,(input.mobile?"":"[E]  ")+(nearby>=0?"Conversar":Inside?"Sair":City.rooms[door].label+"  ·  Entrar"),label);
             }
             if(fade>0){GUI.color=new Color(.035f,.021f,.063f,fade);GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),veil);}
             GUI.color=Color.white;GUI.depth=old;

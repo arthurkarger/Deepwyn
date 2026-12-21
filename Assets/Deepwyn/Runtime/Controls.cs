@@ -39,7 +39,7 @@ namespace Deepwyn
         public void Poll()
         {
             hud.Poll();
-            if(hud.Open){stick=leap=sprint=-1;axis=0;run=hold=pressed=interact=false;return;}
+            if(hud.Open||hud.Talking){stick=leap=sprint=-1;axis=0;run=hold=pressed=interact=false;return;}
             var k=Keyboard.current;interact=k!=null&&k.eKey.wasPressedThisFrame;
             axis=0;run=false;hold=false;
             if(k!=null) {
@@ -75,6 +75,7 @@ namespace Deepwyn
                 }
                 if(stick==id){
                     knob=Vector2.ClampMagnitude(p-center,radius);
+                    if(knob.y<-.48f*radius)hud.Dive=true;
                     axis=Mathf.Sign(knob.x)*Mathf.InverseLerp(.12f,1,Mathf.Abs(knob.x)/radius);
                 }
             }
@@ -91,7 +92,7 @@ namespace Deepwyn
         }
         void OnGUI()
         {
-            if(!mobile||hud==null||hud.Open||Event.current.type!=EventType.Repaint)return;
+            if(!mobile||hud==null||hud.Open||hud.Talking||Event.current.type!=EventType.Repaint)return;
             var c=stick>=0?center:Screen.safeArea.min+new Vector2(2,1.8f)*radius;
             Circle(c,radius,stick>=0,null);Circle(c+(stick>=0?knob:Vector2.zero),radius*.38f,true,null);
             Circle(jumpButton,radius,leap>=0,"↑");Circle(runButton,radius*.82f,sprint>=0,"»");

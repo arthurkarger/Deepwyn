@@ -61,6 +61,7 @@ function tool(p,[x,y,u,v]){
  }
  l(15,0,17,0,'8e4a29',3);l(15,1,17,1,'ffb656');l(0,0,1,0,'ef9658',2)
 }
+const blade=require("./Blade.cjs");blade.register(clips);
 let trim=new Pix(32*12,32*7);
 let sheet=new Pix(32*12,32*7),meta=[];
 for(let [row,[name,frames]] of Object.entries(Object.entries(clips))){
@@ -82,6 +83,7 @@ for(let [row,[name,frames]] of Object.entries(Object.entries(clips))){
  B(x-2,y+2,6,5,'713828');B(x,y+2,4,4,skin);B(x+1,y+2,2,1,lit);B(x+3,y+3,front?1:2,1,'ffc47d');B(x+2,y+4,1,1,ink);
  if(front)B(x-1,y+4,2,1,ink);
  B(x-3,y+4,4,4,'492331');B(x-2,y+6,6,3,'703428');B(x-1,y+9,3,1,'90432a');B(x-4,y+6+hair,3,1,'542735');B(x-3,y+3,2,2,'512a2e');B(x+1,y+5,1,2,'72332a');B(x+3,y+6,2,1,'ac4f28');B(x-1,y+8,5,1,'b4572b');B(x+1,y+8,2,1,'ffb74e');B(x-3,y+7,3,1,'9c4627');B(x-1,y+4,1,1,skin);
+ if(row>=12){blade.paint(p,row-12,n);return;}
  if(action){swings.paste(p,n*80+24,(row-7)*64+16);let z=new Pix(80,64);if(n!==4)tool(z,tools[row-7][n]);swings.paste(z,n*80,(row-7)*64);return;}
  sheet.paste(p,n*32,row*32)
  // Separate embroidery and hardware pass, leaving the original silhouette intact.
@@ -93,3 +95,4 @@ for(let [row,[name,frames]] of Object.entries(Object.entries(clips))){
  trim.paste(p,n*32,row*32)
  }) }
 swings.save('DSwing');trim.save('TTrim');sheet.save('Explorer');module.exports=meta;
+blade.save();
