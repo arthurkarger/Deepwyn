@@ -1,53 +1,77 @@
 // Town art and level layout, authored in 16 ppu world pixels. Run offline with node.
 const {Pix,dir,r,ir,pick,mix}=require('./Pixels.cjs'),fs=require('fs'),{PNG}=require('pngjs');
-const ground=[[-5120,2],[-4966,2],[-4900,9],[-4640,9],[-4582,3],[-4300,3],[-4248,10],[-3880,10],[-3824,6],[-3410,6],[-3350,14],[-3170,14],[-3100,20],[-2540,20],[-2482,11],[-1720,11],[-1656,5],[-1380,5],[-1335,1],[-672,1],[-586,8],[-390,8],[-340,8],[-208,8],[-162,8],[-114,3],[-40,8]].map(([x,y])=>({x,y}));
+const buildings=require('./Buildings.cjs');
+const west=-12288;
+const ground=[[-12288,5],[-11890,5],[-11794,12],[-11410,12],[-11308,4],[-10868,4],[-10794,9],[-10229,9],[-10130,3],[-9604,3],[-9480,11],[-9018,11],[-8920,5],[-8160,5],[-8060,14],[-7264,14],[-7173,9],[-6790,9],[-6660,18],[-5920,18],[-5800,6],[-5330,6],[-5245,2],[-5120,2],[-4966,2],[-4900,9],[-4640,9],[-4582,3],[-4300,3],[-4248,10],[-3880,10],[-3824,6],[-3410,6],[-3350,14],[-3170,14],[-3100,20],[-2540,20],[-2482,11],[-1720,11],[-1656,5],[-1380,5],[-1335,1],[-672,1],[-586,8],[-390,8],[-340,8],[-208,8],[-162,8],[-114,3],[-40,8]].map(([x,y])=>({x,y}));
 const heights=[...ground,...JSON.parse(fs.readFileSync(dir+'Valley.json')).ground];
 function height(x){let i=heights.findIndex(e=>e.x>x);if(i<1)return 2;let a=heights[i-1],b=heights[i];return Math.round(a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x))}
 const objects=[],lights=[],smoke=[];
-// Each kit links a facade and room. The offsets are local to the facade's bottom centre.
-// A different facade can have its own door, window light and chimney positions.
-const family=[
- {label:'Casa',facade:'THome',art:'TInsideHome',x:-810,threshold:-13,exit:-11,window:[25,28],chimney:[39,99]},
- {label:'Loja',facade:'TOutfit',art:'TInsideOutfit',x:-1034,threshold:-32,exit:15,window:[-3,76],chimney:[49,103]}
+// A hand-laid road with discrete stands of trees, retaining the old eastern bank.
+const rooms=[
+ {label:'Casa',facade:'THome',art:'Home',x:-941,door:-954,exit:-11},
+ {label:'Loja',facade:'TOutfit',art:'Outfit',x:-1512,door:-1544,exit:15}
 ];
-const rooms=family.map(({label,facade,art,x,threshold,exit})=>({label,facade,art,x,door:x+threshold,exit}));
-function building({facade,x,window,chimney}){return [facade.slice(1),x,...window,...chimney]}
-function put(id,x,y,z,kind='lit',flip=false){objects.push({id,x,y,order:z,kind,flip})}
+function put(id,x,y,order,kind='lit',flip=false){objects.push({id,x,y,order,kind,flip})}
 function at(id,x,z=-15,dy=0,kind='lit',flip=false){put(id,x,height(x)+dy,z,kind,flip)}
 function lamp(x,y,radius,type='window'){lights.push({x,y,radius,type})}
-// Architectural rhythm: a western gate, weavers, the high street, chapel hill,
-// market square and craft row, then the little houses above the east brook.
-// key, position, offset to a lit window, offset to chimney.
 const row=[
- ['Gate',-4866,-52,44],['House12',-4650,27,26,-24,104],['House2',-4490,17,27,-21,103],
- ['House1',-4340,-26,21,42,91],['House3',-4164,8,27,42,99],['Wood',-3978,-31,32],
- ['House4',-3760,34,31,40,101],['House10',-3550,-18,28,33,122],['House9',-3260,19,24,26,133],
- ['House5',-3002,-22,23],['Church',-2808,-37,24],['House7',-2617,32,22,-49,125],
- ['House6',-2425,-33,22,-24,133],['Inn',-1972,-31,29,66,116],['Bread',-1771,-19,27,52,100],
- ['House8',-1548,3,25,-41,127],['Goods',-1352,-29,27,48,110],['Forge',-1182,28,32,38,116],
- building(family[1]),building(family[0]),['House11',-640,-29,18,31,122],['Gate',-477,53,44]
+ ['Gate',-11996],['House12',-11557],['House2',-11091],['House1',-10478],
+ ['House3',-9896],['Wood',-9366],['House4',-8781],['House10',-8275],
+ ['House9',-7742],['House5',-7411],['Church',-6918],['House7',-6472],
+ ['House6',-6080],['House11',-5536],['Inn',-4746],['Bread',-4102],
+ ['House8',-3602],['Goods',-2790],['Forge',-1988],
+ ['Outfit',rooms[1].x],['Home',rooms[0].x],['Gate',-477]
 ];
-for(let [name,x,u,v,chim,h] of row){
- let y=height(x),flip=x===-477;
- put('T'+name,x,y,-20,'facade',flip);
- lamp(x+u,y+v,name==='Forge'?58:42,name==='Forge'?'fire':'window');
- if(chim)smoke.push({x:x+chim,y:y+h})
+for(let [name,x] of row){
+ let y=height(x),key='T'+name,kit=buildings[key];
+ at(key,x,-20,0,'facade',x===-477);
+ let [u,v]=name==='Forge'?[35,19]:kit?kit.lamp:name==='Gate'?[-33,31]:[-31,63];
+ lamp(x+u,y+v,name==='Forge'?62:44,name==='Forge'?'fire':'window');
+ if(kit)smoke.push({x:x+kit.stack[0],y:y+kit.stack[1]});
 }
-for(let [x,id] of [[-4562,'Wash'],[-4282,'Cart'],[-4070,'Pot'],[-3871,'Crates'],[-3691,'Bench'],[-3444,'Wash'],[-3195,'Pot'],[-3130,'Bench'],[-2924,'Pot'],[-2706,'Bench'],[-2534,'Pot'],[-2496,'Cart'],[-2333,'Silk'],[-2241,'Market'],[-2155,'Well'],[-2072,'Spring'],[-1894,'Crates'],[-1861,'Bench'],[-1692,'Cart'],[-1608,'Pot'],[-1457,'Wash'],[-1286,'Crates'],[-1122,'Cart'],[-965,'Crates'],[-912,'Garden'],[-743,'Pot'],[-405,'Bench']])
- at('T'+id,x,-4,0,id==='Wash'?'laundry':id==='Silk'?'facade':'lit',x===-1692);
-for(let x of [-4964,-4599,-4411,-4226,-3881,-3651,-3343,-3116,-2896,-2723,-2509,-2379,-2195,-2039,-1859,-1669,-1451,-1261,-1104,-946,-586,-387,-188]){
- let flip=x%2===0;at('TLight',x,1,0,'facade',flip);lamp(x+(flip?-6:6),height(x)+37,58,'lantern')
+for(let [x,id] of [[-11435,'Wash'],[-10992,'Cart'],[-10398,'Pot'],[-9795,'Crates'],[-9246,'Bench'],[-8668,'Wash'],[-8143,'Pot'],[-7850,'Bench'],[-7314,'Pot'],[-6804,'Bench'],[-6553,'Pot'],[-5983,'Cart'],[-5350,'Silk'],[-5224,'Market'],[-5105,'Well'],[-4952,'Spring'],[-4648,'Crates'],[-4529,'Bench'],[-4004,'Cart'],[-3509,'Pot'],[-3194,'Wash'],[-2680,'Crates'],[-2102,'Cart'],[-1412,'Crates'],[-1048,'Garden'],[-877,'Pot'],[-380,'Bench']])
+ at('T'+id,x,-4,0,id==='Wash'?'laundry':id==='Silk'?'facade':'lit',x===-4004);
+for(let x of [-12144,-11876,-11464,-11190,-10390,-9788,-9444,-8872,-8429,-7825,-7320,-7025,-6808,-6400,-5987,-5431,-5295,-5167,-4864,-4630,-4205,-3833,-3466,-2890,-2330,-1876,-1620,-1147,-840,-590,-387,-188]){
+ let flip=x%2===0;at('TLight',x,1,0,'facade',flip);lamp(x+(flip?6:-6),height(x)+37,58,'lantern')
 }
-for(let x of [-4998,-4910,-3001,-2746,-2369,-2194,-2034,-568,-402])at('TStandard',x,-5,0,'banner',x===-402);
-for(let x of [-4770,-4727,-4024,-3464,-3375,-3352,-2890,-2754,-2342,-2211,-2165,-2160,-1478,-914,-890,-735,-548,-260])
- at('Briar'+(Math.abs(x)%5),x,-7,-6,'wind');
-for(let [x,key] of [[-5076,'Ash'],[-4984,'Alder'],[-4763,'Hazel'],[-4426,'Fir0'],[-4280,'Linden'],[-3921,'Fir1'],[-3853,'Ash'],[-3642,'Hazel'],[-3380,'Alder'],[-3128,'Linden'],[-2931,'Fir0'],[-2712,'Fir1'],[-2539,'Alder'],[-2184,'Linden'],[-1888,'Hazel'],[-1666,'Ash'],[-1455,'Fir0'],[-1260,'Hazel'],[-936,'Alder'],[-690,'Fir1'],[-558,'Linden'],[-402,'Hazel'],[-123,'Ash'],[-49,'Hazel']])at(key,x,-36,-4,'wind',x%2===0);
-for(let x of [-4980,-4896,-4811,-4737,-2970,-2879,-2788,-2697,-624,-534,-444,-358])at('TWall',x,-40,-3,'wall',x%2===0);
-for(let x of [-4806,-4678,-4612,-4388,-4092,-3947,-3827,-3394,-3150,-3091,-2504,-2419,-2351,-2194,-2068,-2015,-1815,-1646,-1449,-1267,-1097,-925,-752,-618,-410,-184,-58])
- at('TFringe'+(Math.abs(x)%3),x,19,-63,'front',x%2===0);
-for(let x of [-4905,-4588,-3880,-2852,-2538,-2228,-1832,-1140,-668,-357,-244])at('TFringe2',x,19,-87,'front',true);
-at('TFence',-878,-10,-2);at('TFence',-740,-10,-2,'lit',true);
-for(let x of [-4939,-4267,-3890,-3480,-3145,-1653,-1493,-150,-66])at('Fence',x,-25,-3);
+for(let x of [-12101,-11869,-7004,-6812,-5440,-5179,-4856,-568,-402])at('TStandard',x,-5,0,'banner',x===-402);
+for(let x of [-12163,-12077,-11991,-11905,-11819,-7030,-6954,-6872,-6792,-624,-534,-444,-358])at('TWall',x,-40,-3,'wall',x%2===0);
+// Anchors entered west to east. The number is the species, not a scale factor.
+const species=['Ash','Hazel','Linden','Fir0','Fir1','Alder'];
+const copses=[
+ [-12235,0],[-12162,1],[-11858,4],[-11793,3],[-11680,0],[-11471,1],[-11268,5],[-11187,2],
+ [-10989,3],[-10934,4],[-10830,1],[-10772,2],[-10630,0],[-10588,1],
+ [-10379,5],[-10255,2],[-10068,1],[-9996,3],[-9803,2],[-9710,0],[-9619,5],[-9508,4],
+ [-9276,3],[-9212,4],[-9148,3],[-9010,5],[-8924,1],[-8689,0],[-8440,2],[-8359,4],
+ [-8174,3],[-8079,5],[-7969,2],[-7829,1],[-7640,5],[-7540,4],[-7316,2],[-7249,0],[-7168,1],[-7087,4],
+ [-6776,3],[-6644,0],[-6561,5],[-6390,4],[-6260,2],[-6169,0],[-5975,1],[-5857,5],[-5761,2],[-5639,0],
+ [-5440,3],[-5364,4],[-5182,2],[-4995,5],[-4873,1],[-4641,2],[-4518,0],[-4410,1],[-4328,5],[-4221,2],
+ [-3980,0],[-3928,1],[-3799,4],[-3720,3],[-3498,0],[-3360,5],[-3265,2],[-3106,3],[-3022,4],[-2940,5],[-2899,1],
+ [-2689,4],[-2552,5],[-2451,1],[-2375,2],[-2250,5],[-2155,3],[-2098,4],
+ [-1867,1],[-1755,5],[-1627,0],[-1399,3],[-1333,4],[-1246,2],[-1101,0],[-1030,1],
+ [-846,3],[-772,5],[-672,2],[-573,1],[-402,4],[-123,0],[-49,1]
+];
+function clear(x){return x< -389||x> -184}
+function green(x,k){
+ if(!clear(x)||row.some(e=>Math.abs(e[1]-x)<69)||x<west||x>0)return;
+ at('Briar'+k,x,-7,-6,'wind',x%2===0)
+}
+for(let [x,k] of copses){
+ at(species[k],x,-36,-4,'wind',x%2===0);
+ green(x-17,(k+3)%5);green(x+24,(k+1)%5);
+ if(x%3)green(x+52,3);
+}
+for(let i=0;i<row.length;i++){
+ const x=row[i][1],next=row[i+1]?.[1]||0;
+ if(row[i][0]!=='Gate'){green(x-76,3);green(x+72,4)}
+ let n=0;
+ for(let u=x+128;u<next-80;u+=[74,93,46,133,81][(i+n++)%5]){
+  green(u,[1,3,0,4,2][(n+i)%5]);
+  if(clear(u)&&n%3===1)at('TFringe'+i%3,u,19,-63,'front',i%2===0);
+ }
+}
+at('TFence',-1011,-10,-2);at('TFence',-869,-10,-2,'lit',true);
+for(let x of [-11714,-10842,-9890,-9062,-8314,-7217,-6690,-6255,-5889,-4894,-4415,-3861,-3446,-3271,-2899,-2480,-2202,-1671,-1293,-718,-150,-66])at('Fence',x,-25,-3);
 for(let [x,n] of [[1528,0],[1650,1],[1738,2],[1859,0],[1933,2],[2001,1],[2083,0]])at('TBasalt'+n,x,-12,-3,'lit',x%2===0);
 // A timber truss crossing the east brook.
 const bridge=new Pix(202,73);
@@ -96,10 +120,10 @@ for(let j=0;j<3;j++){
  }f.save('TFringe'+j)
 }
 // Foreground masonry, stream banks, cobbles and earth.
-for(let j=0;j<5;j++){
- let p=new Pix(1024,160),start=-5120+j*1024;
+for(let j=5;j<12;j++){
+ let p=new Pix(1024,160),start=west+(j-5)*1024;
  for(let i=0;i<1024;i++){
-  let x=start+i,y=40-height(x),stone=x<-966&&x>-4914;
+  let x=start+i,y=40-height(x),stone=x<-966&&x> -11956;
   let stream=x>-378&&x<-194;
   if(stream)continue;
   p.box(i,y,1,155,'19192a');
@@ -117,7 +141,7 @@ for(let j=0;j<5;j++){
   let g=start+x,y=40-height(g);
   if(g>-385&&g<-195){x+=6;continue}
   let w=ir(5,12);
-  if(g<-966&&g>-4914){
+  if(g<-966&&g> -11956){
    p.box(x,y+2,w,ir(2,4),pick(['8d6864','af8266','896455']));p.box(x,y+1,w,1,pick(['d79d71','e6bc8a']))
   }
   if(r()<.43)p.chain([x,y+7,x+3,y+12,x,y+15,x+1,y+ir(17,24)],'694036');
@@ -126,13 +150,5 @@ for(let j=0;j<5;j++){
  }
  p.save('TLane'+j);put('TLane'+j,start+512,-120,14);
 }
-// Distant skyline is scenery only. City blocks do not repeat along the playable street.
-let roof=new Pix(1220,152);
-for(let x=-4;x<1210;x+=ir(32,53)){
- let h=ir(56,92),w=ir(20,36),a=152-h,c=pick(['5c5366','555566','6a5863','596376']);
- roof.box(x-w,a+20,w*2,h,c);roof.box(x+6,a,6,28,c);
- roof.poly([x-w-2,a+21,x-8,a-ir(0,18),x+w+2,a+21],c);
- for(let i=0;i<3;i++)roof.box(x-w+8+i*11,a+25,4,8,'404854')
-}
-roof.save('TSkyline');
-fs.writeFileSync(dir+'Town.json',JSON.stringify({ground,objects,lights,smoke,rooms},null,1));
+for(let i=0;i<5;i++)put('TLane'+i,-4608+1024*i,-120,14);
+fs.writeFileSync(dir+'Town.json',JSON.stringify({ground,objects,lights,smoke,rooms}));
