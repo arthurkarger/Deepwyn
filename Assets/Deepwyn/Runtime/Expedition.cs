@@ -38,11 +38,27 @@ namespace Deepwyn
             world=scene;player=scene.Player;cfg=world.Settings;fx=atmosphere;
             Bag=new Satchel(cfg.maxDurability);fall=Dislodge;
             // Chunk deltas require the same base map that was present on the first visit.
-            string journal=Path.Combine(Application.persistentDataPath,"Deepwyn-3.sav");
-            bool legacy=File.Exists(journal)||File.Exists(journal+".bak");
-            grid=new MineGrid(Resources.Load<TextAsset>(legacy?"Deepwyn/Depths":"Deepwyn/Depths035").text);
-            var sites=Landmark.Place(grid);
-            save=new ExpeditionSave(legacy?journal:Path.Combine(Application.persistentDataPath,"Deepwyn-035.sav"));
+            string folder=Application.persistentDataPath;
+#if DEEPWYN_VISUAL_CHECK && !UNITY_EDITOR
+            // QA must never overwrite the save belonging to the person running it.
+            folder=Directory.CreateDirectory(Path.Combine(Application.temporaryCachePath,
+                "Deepwyn-tour-"+System.Guid.NewGuid().ToString("N"))).FullName;
+            cfg.caveSeed=2;
+#endif
+            string journal=Path.Combine(folder,"Deepwyn-3.sav");
+            string prior=Path.Combine(folder,"Deepwyn-035.sav");
+            string fresh=Path.Combine(folder,"Deepwyn-Rebirth.sav");
+            bool legacy=CaveWorld.Exists(journal),handmade=CaveWorld.Exists(prior);
+            if(legacy||handmade){
+                if(!legacy)journal=prior;
+                grid=new MineGrid(Resources.Load<TextAsset>(legacy?"Deepwyn/Depths":"Deepwyn/Depths035").text);
+            }else{
+                journal=fresh;
+                grid=CaveWorld.Open(journal,cfg.caveSeed,out int seed);
+                Debug.Log("Deepwyn • cave seed "+seed);
+            }
+            var sites=Landmark.Place(grid,!legacy&&!handmade);
+            save=new ExpeditionSave(journal);
             loaded=save.Load(grid,Bag);
             fx.BindRock(grid);
             terrain=new MineTerrain(scene,grid,outside,lit,flat,point,sites);

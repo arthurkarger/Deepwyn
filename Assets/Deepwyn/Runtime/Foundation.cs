@@ -18,6 +18,8 @@ namespace Deepwyn
         public float walk = 3.25f, run = 6.35f, acceleration = 28, brake = 35;
         public float jumpSpeed = 11.8f, gravity = 25, coyote = .105f, buffer = .135f;
         [Range(0,1)] public float steering = .58f;
+        [Tooltip("New caves only. 0 selects a seed once and stores the base with the save.")]
+        public int caveSeed;
         [Header("Family pickaxe")]
         [Min(1)] public int power=1, maxDurability=480, strength=4;
         [Range(.18f,1.2f)] public float swingPeriod=.39f;

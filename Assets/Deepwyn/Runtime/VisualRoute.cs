@@ -57,7 +57,7 @@ namespace Deepwyn
                 ("Shops",-2785,.55f),("Copse",-2475,.49f),("Road",-780,.64f),("Bakery",-4102,.5f),
                 ("Square",-5201,.68f),("Church",-6918,.42f),("Inn",-4720,.79f),("West",-11996,.4f),
                 ("Bridge",-371,.64f),("Cottage",255,.48f),("Lake",662,.58f),("Wood",1194,.43f),
-                ("Pass",1468,.43f),("Vault",1788,.46f),("Seam",2100,.49f)}){
+                ("Pass",1468,.43f),("Vault",1788,.46f),("VaultNight",1750,.07f),("Seam",2100,.49f)}){
                 Hour=p.Item3;
                 var pos=new Vector2(p.Item2,Map.Height(p.Item2)+.6f);
                 Player.Warp(pos,false);View.ChangeRoom(false,pos);yield return Snap(p.Item1);
@@ -70,8 +70,9 @@ namespace Deepwyn
                 Player.Warp(pos,false);View.ChangeRoom(false,pos);
                 Physics2D.SyncTransforms();yield return new WaitForSeconds(.45f);
             }
-            foreach(var p in new[]{("Roots",9,10),("Middle",52,46),("Deep",27,88),
-                ("Coal",84,25),("Copper",63,25),("Iron",127,46),("Gold",80,69),("Crystal",88,69)}){
+            // Row is the supporting floor in the isolated seed 2 world.
+            foreach(var p in new[]{("Roots",17,16),("Mine",63,19),("Fissure",135,25),
+                ("Water",87,42),("Rill",109,40),("Grove",127,66),("Lodes",55,84),("Deep",95,79)}){
                 yield return Visit(p.Item2,p.Item3);yield return Snap(p.Item1);
             }
             // Queue real mouse events through the regular inventory and simulation.
@@ -93,17 +94,20 @@ namespace Deepwyn
                 yield return new WaitForSeconds(.45f);
                 if(before==depths.Bag.Equipped.wear)Debug.LogError("Missed strike "+name);
             }
-            yield return Visit(21,14);
-            int stone=MineGrid.Index(21,14);
-            MouseAt(stone+2-MineGrid.Width,1);yield return null;MouseAt(stone+2-MineGrid.Width,-1);
+            yield return Visit(63,19);
+            int stone=MineGrid.Index(64,19);
+            MouseAt(stone-2-MineGrid.Width,1);yield return null;yield return null;MouseAt(stone-2-MineGrid.Width,-1);
             yield return Snap("Lantern");
-            yield return Cut(stone-1,"Diagonal");
-            yield return Cut(stone,"Vertical");
+            bool Contact(int i)=>Physics2D.OverlapPoint(MineTerrain.Pixel(i)/16,1<<8)!=null;
+            if(!Contact(stone))Debug.LogError("Missing contact before mining");
+            yield return Cut(stone,"Diagonal");
             yield return Snap("Crack");
             yield return Cut(stone,"Break");
-            yield return Snap("Pickup");
-            yield return Cut(stone-1,"Horizontal");
-            yield return Cut(stone+1,"Passage");
+            Physics2D.SyncTransforms();
+            if(Contact(stone)||!Contact(stone-1))Debug.LogError("Invalid contact across sector boundary");
+            yield return Snap("Excavated");
+            yield return Cut(stone-1,"Vertical");
+            yield return Cut(stone-1,"Pickup");
             yield return Snap("After");
             InputSystem.RemoveDevice(mouse);
             var start=new Vector2(-1544,Map.Height(-1544)+1);

@@ -127,7 +127,7 @@ namespace Deepwyn
             foreach(var e in sector.items){
                 var mat=e.kind=="banner"||e.kind=="laundry"?cloth:e.kind=="wind"?sway:e.kind=="front"?flat:lit;
                 var sprite=Paint(e.id,e.order,mat,sector.root.transform);
-                sprite.flipX=e.flip;Pin(sprite,e.x,e.y);
+                sprite.flipX=e.flip;Pin(sprite,e.x,e.id.StartsWith("TBasalt")?Map.Height(e.x)-5:e.y);
                 if(e.kind=="facade"){
                     var glow=Paint(e.id+"Glow",e.order+1,flat,sector.root.transform);
                     glow.flipX=e.flip;Pin(glow,e.x,e.y);

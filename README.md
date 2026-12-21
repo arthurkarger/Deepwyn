@@ -1,4 +1,4 @@
-# Deepwyn 0.4.1 · Underground Art Overhaul
+# Deepwyn 0.4.1 · Underground Rebirth
 
 [Compilar Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) · [Validação da versão 0.4.1](Docs/Underground.md)
 
@@ -6,7 +6,11 @@ O fluxo do Unity 6000.0.62f1 gera o artefato **Deepwyn-Android-ARM64** após uma
 
 ## Subterrâneo
 
-A entrada e a mina compartilham os desenhos dos estratos, das fissuras e das bordas. As camadas do fundo se movem em velocidades distintas. As formações ligadas a blocos ficam fixas no terreno. Ao escavar um apoio, a peça correspondente desaparece sem gerar recursos. Os mapas, os minérios e o formato dos saves continuam os mesmos.
+[Capturas do Unity Player e teste de escavação](Docs/Rebirth/)
+
+Em partidas novas, o mundo começa sólido. A seed determina as camadas, os contornos, as câmaras, as ramificações, as fendas e os veios. A descida atravessa cinco biomas. A rota principal tem apoios de retorno e algumas cavidades ficam fechadas até o jogador escavar.
+
+A entrada e a mina compartilham os desenhos dos estratos, das fissuras e das bordas. As camadas do fundo se movem em velocidades distintas. As formações ligadas a blocos ficam fixas no terreno. Ao escavar um apoio, a peça correspondente desaparece sem gerar recursos. Os mapas anteriores e os sete tipos de recursos continuam disponíveis.
 
 ## Espada e moradores
 
@@ -39,7 +43,9 @@ Siga para a direita da casa dos pais. Cruze o portão e a ponte, passe pelo lago
 
 Para soltar uma pilha, confirme **Descartar**. Afaste-se antes de voltar para recolhê-la. A picareta quebrada permanece na mochila. Se ficar preso, use **Voltar à entrada** na mochila. Na cidade, entre na loja à esquerda da casa dos pais e use **Repor kit** para recuperar a picareta e completar as tochas até 30. Não há custos, receitas ou energia.
 
-O jogo salva a cada 15 segundos, ao pausar e ao encerrar normalmente. Os arquivos ficam em **Application.persistentDataPath**. Quem já tem **Deepwyn-3.sav** conserva o traçado da mina anterior e recebe os novos gráficos e controles. Partidas novas usam **Deepwyn-035.sav** e a geografia ampliada de **Depths035.txt**. Essa separação impede que setores antigos sejam sobrepostos a um mapa diferente. Cada registro contém posição, interior, itens, seleção, durabilidade, tochas, recursos soltos e setores de terreno alterados. A restauração ignora uma última gravação interrompida. Cada desenho fixo usa 160 × 96 células em 60 setores. **Tools/Depths.cjs** é o desenho de autoria, **Seams.cjs**, **Galleries.cjs** e **Explorer.cjs** geram os novos sprites. **CavernAudio.cjs** sintetiza os novos sons.
+O jogo salva a cada 15 segundos, ao pausar e ao encerrar normalmente. Os arquivos ficam em **Application.persistentDataPath**. Partidas com **Deepwyn-3.sav** ou **Deepwyn-035.sav** usam os mapas originais e recebem a nova arte. Os registros anteriores mantêm os blocos minerados, itens, posição e tochas.
+
+Partidas novas usam **Deepwyn-Rebirth.sav** e **Deepwyn-Rebirth.sav.world**. Guarde os dois arquivos juntos ao fazer backup. O segundo contém a seed e a matriz original de 160 × 96 células. O primeiro registra as mudanças nos 60 setores de 16 × 16 e o estado da expedição. Se a base faltar, o jogo recusa a aplicação do diário em outro terreno. Para testar um mundo novo sem perder o atual, use um perfil separado do sistema.
 
 ## Cidade e vale
 
@@ -90,6 +96,8 @@ O [fluxo exclusivo do Deepwyn](https://github.com/arthurkarger/Evergrove-unitypo
 - **Atmosphere** usa emissores com limites de partículas e reutiliza os respingos. **Soundscape** controla 18 faixas e efeitos originais. O balanço estéreo e o ganho variam com a distância horizontal. O som dos passos muda na ponte, nas ruas de pedra e dentro dos cômodos.
 
 ## Manutenção da arte
+
+A ordem de autoria do subterrâneo está em [Underground.md](Docs/Underground.md). Gere a cidade antes da caverna para preservar os recortes da entrada.
 
 Para a 0.4.0, execute na raiz `node Tools/Explorer.cjs` (chama **Blade.cjs**), `node Tools/Settlers.cjs`, `node Tools/Relics.cjs` e `node Tools/SilenceAudio.cjs` para reproduzir as folhas e os sons. Valide com `node Tools/CheckSilence.cjs`. Mantenha a ordem das linhas de DBlade e DGalleries sincronizada com os enums Move e Relic.
 

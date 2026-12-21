@@ -91,6 +91,7 @@ namespace Deepwyn
                 // The fixed cap and the cut apron share the URP 2D rock material.
                 if(e.id=="Vault")mat=lit;
                 string art=e.id=="Quartz"?e.x switch{1805=>"Quartz1",1950=>"Quartz2",2025=>"Quartz3",_=>e.id}:e.id;
+                if(e.x>1500&&art.StartsWith("Scree"))art="Talus"+art[5];
                 var s=Paint(art,e.order,mat);s.flipX=e.flip;Pin(s,e.x,e.y-(e.id=="Quartz"||e.id=="Torch"&&e.x>1500?2:0));
                 if(e.id=="Torch"||e.id=="Scree1"||e.id=="Scree2")s.gameObject.AddComponent<ShadowCaster2D>();
                 scenery.Add((e,s));
@@ -196,7 +197,7 @@ namespace Deepwyn
                 halo.enabled=visible;
                 if(!visible){l.enabled=false;continue;}
                 color.a=energy*.6f;halo.color=color;color.a=1;
-                l.enabled=budget-->0;
+                l.enabled=budget-->0 && !(data.x>1500&&MineTerrain.SoftwareGL);
                 if(!l.enabled)continue;
                 SurfaceLights++;
                 l.color=color;l.intensity=energy*1.78f;

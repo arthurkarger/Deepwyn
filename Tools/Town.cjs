@@ -100,14 +100,9 @@ flag.poly([5,9,21,12,39,7,30,18,38,29,17,30,5,26],'b43936');
 flag.chain([6,10,23,13,37,9],'f39545');flag.chain([6,26,22,29,36,27],'e79649');
 flag.poly([17,12,22,19,17,27,12,19],'ffd377');flag.poly([17,15,20,19,17,24,15,19],'841d3a');flag.save('TStandard');
 for(let j=0;j<3;j++){
- let cliff=new Pix(88,88);
- for(let i=0;i<11;i++){
-  let x=ir(8,78),w=ir(5,16),y=ir(34,74)-(j===1?24:0),u=x+(j===0?-11:9);
-  cliff.poly([x-w,88,x-w+2,y+19,u,y,u+w,y+6,x+w,88],'16192e');
-  cliff.poly([x-w,88,x-w+2,y+19,u,y,u+4,y+8,x,88],'393953');
-  cliff.poly([x-w+2,y+19,u,y,u+w,y+6,u+4,y+8],'72607b');cliff.chain([x-w,y+19,u,y,u+w,y+6],'8a839c');
-  for(let n=1;n<=3;n++){let k=y+n*12;cliff.chain([x-w+3,k+4,x-2,k,x+w-4,k+1],'232741')}
- }cliff.save('TBasalt'+j);
+ // The entrance cliffs now live in Galleries.cjs. Keep the subsequent
+ // town vegetation on its original random sequence.
+ for(let i=0;i<33;i++)r();
  let f=new Pix(122,54);
  for(let i=0;i<19;i++){
   let x=ir(6,117),y=ir(14,41);

@@ -20,7 +20,7 @@ PlayerSettings:
   applicationIdentifier:
     Android: com.arthurkarger.deepwyn
     Standalone: com.arthurkarger.deepwyn
-  AndroidBundleVersionCode: 6
+  AndroidBundleVersionCode: 7
   AndroidMinSdkVersion: 26
   AndroidTargetSdkVersion: 0
   AndroidTargetArchitectures: 2

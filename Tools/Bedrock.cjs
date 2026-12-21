@@ -2,65 +2,14 @@
 // h and v are always measured from the first dual-grid vertex, even inside the porch.
 const {Pix,dir}=require('./Pixels.cjs');
 const {PNG}=require('pngjs'),fs=require('fs');
-const shale=['1e1c2a','292635','363241','494454','605b65','78747a','9e9382','d2b691','f8d597'];
-const clay=['271f29','392a32','493339','60413d','795344','997055','c99565','edc07c','ffdb89'];
+const {bed,clay,shale,fern:moss}=require('./Understory.cjs');
 const chalk=['272531','40394b','514b5b','6b6670','8c8483','afa399','cebc9d','efd6a8'];
-const moss=['263237','34443b','536042','838246','aea154'];
 const mod=(x,w)=>(x%w+w)%w;
 function pixel(p,x,y){
  let o=(mod(x,p.w)+mod(y,p.h)*p.w)*4;
  return Array.from(p.im.data.subarray(o,o+4))
 }
-// Discontinuous fracture lines crossing intact beds, drawn in a single 256 x 128 field.
-function field(soil){
- let p=new Pix(256,128),c=soil?clay:shale;
- let levels=[0,7,23,47,53,70,95,108,128];
- const cuts=[[11,44,81,161,183],[34,51,103,139,198,217],[27,84,113,142,205,226],[9,46,53,88,142,171,234],[6,42,132,164,204],[21,54,108,129,181,231],[23,101,149,189,246],[7,36,66,121,150,192,237]];
- const folds=[2,5,6,6,7,4,3,1,0,-3,-7,-8,-9,-7,-5,1,2];
- let slope=(x,j)=>{
-  let k=x>>4,t=x%16/16;
-  return Math.round(levels[j]+folds[k]+(folds[k+1]-folds[k])*t+1.4*Math.cos(x*Math.PI/32+j%8*.75))
- };
- for(let x=0;x<256;x++)for(let j=0;j<8;j++){
-  let y=slope(x,j),e=slope(x,j+1),r=cuts[j],k=r.findLastIndex(t=>t<=x);
-  if(k<0)k=r.length-1;
-  let a=mod(x-r[k],256),w=mod(r[(k+1)%r.length]-r[k],256),f=(k+3*j)%5;
-  for(let t=0;t<e-y;t++){
-   let i=f===1?1:f===3&&t<7?3:2;
-   if(t<2&&a>3&&a<w-4)i=3+(f===2?1:0);
-   if(t>e-y-4)i=1;
-   if(t===0&&f!==4)i=1;
-   if(a>4&&a<w*.43&&t===2)i=4;
-   p.dot(x,mod(y+t,128),c[i]);
-  }
- }
- function stroke(a,z,w=1){
-  for(let sx of [-256,0,256])for(let sy of [-128,0,128])
-   p.chain(a.map((v,k)=>v+(k%2?sy:sx)),z,w)
- }
- for(let [j,row] of cuts.entries())for(let [k,u] of row.entries()){
-  let y=slope(u,j),h=slope(u,j+1)-y,d=k%3===1?-1:1;
-  let a=[u+3*d,y-1,u,y+4,u+2*d,y+h*.53,u-4*d,y+h];
-  stroke(a,c[1],3);stroke(a.map((v,i)=>v+(i%2?0:2)),c[3]);
-  if(k%3===1)stroke(a,c[0]);
- }
- for(let a of [[13,1,17,13,25,18,22,29,35,39,36,46,51,47],[82,23,71,35,72,46,62,51,52,64,54,76],[135,72,142,67,147,53,145,50,159,32,171,31,177,24],[215,57,210,67,221,78,222,95,232,103,225,118,227,128],[222,90,209,92,206,97,184,101],[241,25,252,31,259,29,265,40],[83,114,91,118,89,128,101,141]]){
-  stroke(a.map((v,k)=>v+(k%2?0:2)),c[3],2);stroke(a,c[0],2);
-  stroke(a.slice(0,6).map((v,k)=>v+(k%2?0:-1)),c[4])
- }
- for(let [x,y,w,h,d] of [[-8,26,41,12,0],[42,10,31,18,1],[63,52,43,12,1],[112,36,34,19,0],[143,89,55,18,1],[183,34,42,17,0],[79,105,35,11,1],[209,114,55,14,1],[12,88,28,18,0],[126,121,24,13,0]]){
-  for(let dx of [-256,0,256])slab(p,x+dx,y,w,h,[c[1],c[1],c[2],c[2],c[3],c[3],c[4]],d)
- }
- if(soil){
-  for(let [x,y,g] of [[7,21,1],[56,72,-1],[103,36,1],[178,88,1],[227,12,-1]]){
-   let a=[x,y,x+g*3,y+9,x+g*12,y+15,x+g*9,y+23,x+g*14,y+37];
-   stroke(a,c[0],3);stroke(a,c[4]);stroke([x+g*10,y+21,x+g*3,y+26,x+g*2,y+31],c[0]);
-   stroke([x+g*4,y+10,x+g*10,y+11,x+g*16,y+8],c[5])
-  }
- }
- return p
-}
-const beds=[field(false),field(true)];
+const beds=[bed(false),bed(true)];
 // A chipped lip, fine lamination and occasional mineral deposits. Shared contact depth <=2px.
 const rim=[0,0,0,-1,-1,-1,0,1,1,1,0,0,0,0,-1,0,1,1,1,0,0,-1,-1,-1,-1,0,0,1,0,0,0,0];
 function floorEdge(x){return rim[mod(x,32)]}
@@ -68,8 +17,8 @@ function edge(c,d,x,top,seed){
  let u=mod(x,64),drift=(u+seed*9)%19;
  if(d<0)return;
  if(!top){
-  if(!d)return c[0];
-  if(d===1||d===2)return c[1];
+  if(!d)return c[1];
+  if(d===1||d===2)return c[2];
   if(d<=4&&drift<10)return c[3];
   if(d===5&&drift<7)return c[4];
   return
@@ -127,19 +76,37 @@ function cut(){
  }
  solid.save('DBeds');normal(solid,'DBeds',16)
 }
-// Three linked facets with worn shoulders, chipped brows and a deep undercut.
+// Variations in the bedding are drawn across a whole ledge. The broken rim
+// shares the direction of the highlights on the cut wall behind it.
 function slab(p,x,y,w,h,c=shale,mirror=false){
- function path(a){return a.map((v,k)=>k%2?y-Math.round(h*v/24):x+Math.round(w*(mirror?40-v:v)/40))}
- const poly=(a,i)=>p.poly(path(a),c[i]),line=(a,i)=>p.chain(path(a),c[i]);
- poly([0,0,2,6,7,9,9,16,14,18,17,23,26,24,31,20,31,16,36,14,40,4,36,-1],0);
- poly([1,2,4,6,9,9,10,15,15,18,18,23,24,24,21,15,17,13,18,9,13,5],3);
- poly([12,4,18,11,21,16,25,24,31,20,30,15,27,13,26,6,21,2],2);
- poly([22,2,29,12,32,15,36,13,40,5,31,6],1);
- poly([8,9,10,15,17,18,24,17,21,14,12,13],4);
- poly([16,20,18,23,26,24,30,20,24,21,22,19],5);
- line([3,6,9,9,10,15,16,18],5);line([18,23,25,24],6);
- line([18,10,28,13,30,16,35,14],0);line([30,10,33,12,35,11],3);
- line([8,5,11,10,15,12],2);line([3,3,8,4],4)
+ const {sin,cos,round,max,min,floor}=Math;
+ const shape=[[0,2,4,4,8,12,14,14,17,18,22,23,22,24,21,16,16,12,7,5,0],
+  [0,6,9,14,15,15,18,22,24,23,21,19,14,15,12,10,11,8,6,2,0],
+  [0,4,7,9,14,14,15,18,22,24,23,24,21,18,19,14,10,8,7,6,0]][(w+h)%3];
+ let prev=0;
+ for(let u=0;u<=w;u++){
+  let t=20*u/w,k=min(19,floor(t)),z=mirror?w-u:u,X=x+z;
+  let crown=(shape[k]+(shape[k+1]-shape[k])*(t-k))*h/24;
+  let height=max(1,min(h,round(crown+.038*h*sin(u*.43)+.58*cos(u*1.1))));
+  let band=sin(z*.16)+.54*cos(z*.37)+sin(z*.055)*1.7;
+  for(let j=0;j<height;j++){
+   let top=height-j-1,drift=z-.24*j+1.6*sin(j*.29);
+   let fold=j+band+sin(j*.21+z*.08)*1.7;
+   let phase=fold+sin(fold*.28)*1.6,grain=mod(floor(phase),12);
+   let ridge=cos(drift*.22)+.54*sin(drift*.45)-z/w;
+   let light=1+(ridge>.05)+(ridge>.59)+(j>height*.69);
+   if(grain>9&&ridge>-.42)light++;
+   if(grain<2&&ridge<.35)light--;
+   if(top<=2&&ridge>-.86)light=4;
+   if(top===0)light=band>1.1?6:ridge>-.5?5:3;
+   if(j<height*.14)light--;
+   if(top>2&&j>height*.21&&absGap(drift,w,j)<1.07)light=0;
+   p.dot(X,y-j,c[max(0,min(6,light))])
+  }
+  if(height>prev+2&&!mirror)p.line(X,y-height+1,X,y-height+min(4,height-prev),c[5]);
+  prev=height
+ }
+ function absGap(d,w,j){return Math.abs(d-w*.44+2.6*sin(.24*j)+.58*cos(j))}
 }
 function beard(p,x,y,w,h){
  for(let j=0;j<w;j+=3){

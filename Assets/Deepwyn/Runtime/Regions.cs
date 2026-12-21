@@ -51,19 +51,19 @@ namespace Deepwyn
         // Generated from every opaque pixel by Tools/Relics.cjs. Bit 3 is the pivot.
         static readonly Footprint[] Layout={
             // BEGIN FOOTPRINTS
-            new(3, 28, 60, 60, 62, 2, 0),
-            new(3, 62, 62, 62, 30, 0, 0),
-            new(3, 62, 30, 0, 0, 0, 0),
+            new(3, 28, 28, 127, 111, 103, 3),
+            new(3, 62, 62, 30, 28, 0, 0),
+            new(3, 62, 28, 0, 0, 0, 0),
             new(3, 119, 119, 119, 119, 63, 30),
-            new(3, 119, 55, 50, 62, 127, 127),
+            new(3, 55, 50, 50, 62, 127, 127),
             new(2, 62, 62, 0, 0, 0, 0),
-            new(3, 60, 60, 28, 28, 0, 0),
+            new(3, 60, 28, 28, 28, 0, 0),
             new(3, 14, 14, 14, 12, 4, 0),
             new(3, 62, 62, 62, 62, 56, 0),
             new(3, 28, 28, 24, 0, 0, 0),
             new(2, 62, 62, 0, 0, 0, 0),
             new(3, 28, 28, 28, 28, 24, 0),
-            new(3, 28, 28, 16, 0, 0, 0),
+            new(3, 28, 28, 28, 0, 0, 0),
             new(3, 28, 28, 12, 8, 8, 0),
             new(3, 28, 28, 62, 28, 24, 0),
             new(3, 28, 28, 28, 28, 0, 0),
@@ -80,21 +80,23 @@ namespace Deepwyn
             new(3, 28, 28, 0, 0, 0, 0),
             new(3, 28, 28, 24, 28, 28, 0),
             new(3, 28, 28, 8, 0, 0, 0),
-            new(3, 28, 28, 28, 0, 0, 0),
-            new(3, 28, 28, 28, 28, 0, 0),
+            new(3, 28, 28, 8, 0, 0, 0),
+            new(3, 28, 12, 28, 28, 0, 0),
             new(3, 28, 28, 28, 24, 0, 0),
-            new(2, 28, 24, 0, 0, 0, 0),
+            new(2, 28, 8, 0, 0, 0, 0),
             // END FOOTPRINTS
         };
         public readonly Relic Kind;
         public readonly int Cell,Support;
+        public readonly bool Tarn;
+        public int PoolRadius=>Tarn?4:2;
         public bool Ceiling=>Support<Cell;
         public bool Mirror=>(Cell*31+Cell/Width)%7<3;
         public Footprint Shape=>Layout[(int)Kind];
         public int SeatY=>Y(Cell)+(Ceiling?1:-1)*(8+Shape.Seat);
         public bool Shines=>Kind==Relic.Prism||Kind==Relic.Grove||Kind==Relic.Geode||Kind==Relic.Cap;
-        Landmark(Relic type,int index,bool ceiling)
-        {Kind=type;Cell=index;Support=index+(ceiling?-Width:Width);}
+        Landmark(Relic type,int index,bool ceiling,bool tarn=false)
+        {Tarn=tarn;Kind=type;Cell=index;Support=index+(ceiling?-Width:Width);}
         int Project(int bit,int band)=>Index(Cell%Width+(bit-3)*(Mirror?-1:1),Cell/Width+(Ceiling?band:-band));
         public int Foot(int bit)=>Project(bit,-1);
 
@@ -103,6 +105,8 @@ namespace Deepwyn
         public bool Supported(MineGrid grid)
         {
             if(grid.Solid(Cell)||!grid.Solid(Support))return false;
+            if(Tarn)for(int dx=-4;dx<=4;dx++)
+                if(!grid.Solid(Index(Cell%Width+dx,Cell/Width+1)))return false;
             int feet=Shape.Feet;
             for(int k=0;k<7;k++)if((feet&(1<<k))!=0&&!grid.Solid(Foot(k)))return false;
             if(Kind==Relic.Column)
@@ -113,6 +117,14 @@ namespace Deepwyn
         public bool Fits(MineGrid grid,bool[] taken=null,bool reserve=false)
         {
             if(!Supported(grid))return false;
+            if(Tarn){
+                for(int dx=-4;dx<=4;dx++){
+                    int j=Cell+dx;
+                    if(grid.Solid(j)||(taken!=null&&taken[j]))return false;
+                }
+                if(reserve&&taken!=null)for(int dx=-4;dx<=4;dx++)taken[Cell+dx]=true;
+                return true;
+            }
             int high=Kind==Relic.Column?3:Shape.Height;
             for(int band=0;band<high;band++){
                 int mask=Shape.Band(band);
@@ -128,7 +140,7 @@ namespace Deepwyn
         }
         // Fit against the original authored map before loading deltas. Never relocate
         // an invalidated prop to the floor below when a journal is restored.
-        public static Landmark[] Place(MineGrid grid)
+        public static Landmark[] Place(MineGrid grid,bool generated=false)
         {
             var sites=new List<Landmark>();
             var taken=new bool[Size];
@@ -142,11 +154,35 @@ namespace Deepwyn
                     int reach=type==Relic.Column?14:(int)type<21?7:4;
                     for(int dx=-reach;dx<=reach;dx++)for(int dy=-9;dy<=9;dy++){
                         int cost=Math.Abs(dx)*4+Math.Abs(dy)*3;
-                        if(cost>=score)continue;
+                        bool lake=generated&&type==Relic.Pool;
+                        if(cost-(lake?19:0)>=score)continue;
                         int i=Index(points[p]+dx,points[p+1]+dy);
                         if(i<0||grid.Solid(i)||taken[i])continue;
                         var site=new Landmark(type,i,hanging);
                         if(!site.Fits(grid,taken))continue;
+                        if(generated){
+                            var z=new Regions(i%Width,i/Width);
+                            float habitat=type switch{
+                                Relic.Beam or Relic.Cart or Relic.Sealed or Relic.Chain or Relic.Axe or Relic.Rail or Relic.Ladder=>z.Mine,
+                                Relic.Grove or Relic.Cap or Relic.Tendril=>z.Forest,
+                                Relic.Teeth or Relic.Prism or Relic.Geode=>z.Gems,
+                                Relic.Falls or Relic.Drip=>z.Wet,
+                                Relic.Pool or Relic.Moss=>i/Width<17?z.Rock:Math.Max(z.Forest,z.Wet),
+                                Relic.Root or Relic.Taproot=>i/Width<20?z.Rock:z.Forest,
+                                _=>1
+                            };
+                            if(habitat<.12f)continue;
+                            if((type==Relic.Beam||type==Relic.Cart)&&sites.Exists(s=>s.Kind==type&&Math.Abs(s.Cell%Width-i%Width)<11
+                                &&Math.Abs(s.Cell/Width-i/Width)<7))continue;
+                            if(type==Relic.Pool){
+                                int l=Index(i%Width-3,i/Width+1),r=Index(i%Width+3,i/Width+1);
+                                if(!grid.Solid(l)||!grid.Solid(r))continue;
+                                if(grid.Solid(l-Width)||grid.Solid(r-Width))cost-=5;
+                                var wide=new Landmark(type,i,false,true);
+                                if(z.Wet>.5f&&wide.Fits(grid,taken)){site=wide;cost-=14;}
+                            }
+                            cost+=(int)(8*(1-habitat));
+                        }
                         if(type==Relic.Beam&&!grid.Solid(Index(i%Width,i/Width-5)))cost+=12;
                         if(cost<score){best=site;score=cost;}
                     }
@@ -154,6 +190,13 @@ namespace Deepwyn
                     best.Fits(grid,taken,true);
                     sites.Add(best);
                 }
+            }
+            if(generated){
+                Set(Relic.Pool,88,41,25,38,110,38);
+                Set(Relic.Root,19,5,33,6);
+                Set(Relic.Moss,16,14,73,34,41,56);
+                Set(Relic.Cart,62,20,122,20);
+                Set(Relic.Cap,39,58,130,58);
             }
             Set(Relic.Column,97,65);
             Set(Relic.Beam,49,19,55,20,67,22,76,23,99,20,112,20,125,20,146,22,54,41);

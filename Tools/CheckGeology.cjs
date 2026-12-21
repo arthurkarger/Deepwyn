@@ -93,3 +93,17 @@ for(let soil of [0,1]){
 for(let y=0;y<200;y++)assert.equal(rgba(vault,664,y),rgba(bed,255,128+((y-138+256)%128)));
 for(let y=66;y<184;y++)assert.equal(rgba(bank,2103,y),rgba(bed,255,128+((y+112)%128)));
 console.log('Geology: 96 frames, 4 parallax planes, 256 borders, 4096 contour frames and fixed seam OK');
+// Entrance changes start at pixel 1504. Protect the original RGBA data west of it.
+const hash=require('node:crypto').createHash('sha256');
+for(let y=0;y<bank.height;y++)hash.update(bank.data.subarray(y*bank.width*4,(y*bank.width+1504)*4));
+assert.equal(hash.digest('hex'),'7e2e24ac317f450b9483e76167c14a6ca00206ad7af2bf4409f6798e05c3274a');
+for(let [name,w,h,cols,rows] of [['DTarn',144,16,4,1],['DVerge',16,40,8,6]]){
+ const atlas=png(name);
+ assert.deepEqual([atlas.width,atlas.height],[w*cols,h*rows]);
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  let contact=0;
+  for(let x=0;x<w;x++)if(alpha(atlas,i*w+x,j*h+(name==='DTarn'?14:j<4?13:26)))contact++;
+  assert(contact>0,name+' detached at '+i+','+j)
+ }
+}
+console.log('Water, vegetation contacts and original surface pixels OK');

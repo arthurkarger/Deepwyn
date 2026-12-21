@@ -1,10 +1,7 @@
 const {PNG}=require('pngjs'),fs=require('fs');
 const {Pix,dir,slab,beard,normal,pixel,beds,shale,clay,moss,chalk,edge,floorEdge}=require('./Bedrock.cjs');
 const {mix}=require('./Pixels.cjs');
-const H=512, paper=new Pix(960,H),spans=new Pix(1088,H),shelves=new Pix(816,H),rim=new Pix(944,H);
-// In a cavern the brightest breaks sit behind two or three darker profiles.
-const air=['343844','414751','4b5458','59635f','69736a','807e6e'];
-const far=['313040','393946','424653','484f57','535957','606458','756f60'];
+const H=512,{paper,spans,shelves,rim}=require('./Hollows.cjs').planes();
 const bridge=['252531','2b2c39','343544','3e414a','494d50','585851','66665a'];
 const shelf=['201f2b','272633','302e3a','373743','484349','545254','736758'];
 const near=['1a1926','201e2c','282432','343040','403b44','56505a','716059'];
@@ -15,10 +12,6 @@ function outline(x,a){
  return a.at(-1)
 }
 const offset=(a,x,y,s=1)=>a.map((v,k)=>k%2?y+v:x+s*v);
-function fissure(p,x,y,d,c){
- let a=offset([0,0,4,10,2,14,10,21,7,32,10,37,20,41,16,47,13,48,13,55],x,y,d);
- p.chain(a,c[0],2);p.chain(offset(a,1,0),c[3]);p.chain(offset([8,30,15,25,23,24,30,16],x,y,d),c[0])
-}
 // Broken escarpment. The lit side splits into slabs as it narrows.
 function pier(p,x,w,lean,c,profile){
  const l=[],r=[];
@@ -41,73 +34,6 @@ function pier(p,x,w,lean,c,profile){
   p.chain([u+6,y+5,u+4,y+12,u+10,y+18,u+8,y+25],c[1])
  }
 }
-function bank(p,a,c,up=false){
- for(let x=0;x<p.w;x++){
-  let y=outline(x,a)+Math.round(Math.sin(x*.35)*.82+Math.sin(x*.84)*.68),u=(x>>4)%13;
-  let s=up?0:y;
-  p.box(x,s,1,up?y:H-y,c[1]);
-  for(let j=0;j<4;j++){
-   let v=3+j*9+(u+j)%7;if((u*7+j*3)%6>1)continue;
-   p.box(x,up?y-v:y+v,1,2+j,c[up?0:2]);
-   if(!up&&u%3>0)p.box(x,y+v,1,1,c[3])
-  }
-  if(!up)p.box(x,y,1,2,c[4])
- }
-}
-function mantle(p,a,c){
- // A continuous rock bridge with inset ribs, fallen sections and eroded corners.
- p.poly([a[0],0,...a,a.at(-2),0],c[1]);
- const ring=a.map((v,i)=>i%2?v-16:v);
- p.poly(a.concat(ring.reduce((b,v,i)=>i%2?[ring[i-1],v,...b]:b,[])),c[2]);
- p.chain(a,c[0],6);p.chain(ring,c[3],4);
- // Layers pinch out around the intrados, with a few blocks sheared off.
- for(let j=2;j<a.length-4;j+=6){
-  let x=a[j],y=a[j+1],v=Math.min(a[j+3]-y,6);
-  p.poly([x-8,y-21,x+3,y-36,x+19,y-29+v,x+23,y-18+v,x+14,y-5+v,x+1,y-1,x-9,y-6],c[2]);
-  p.chain([x-9,y-6,x,y+2,x+14,y-3+v,x+22,y-13+v],c[0],4);
-  p.chain([x-9,y-9,x+1,y-5,x+10,y-12+v],c[3],2);
-  p.chain([x+5,y-8,x+8,y-19,x+18,y-23,x+19,y-29+v],c[1],2)
- }
- p.chain(offset(ring,0,-3),c[4]);
- for(let j=2;j<a.length-2;j+=4){
-  let x=a[j],y=a[j+1];p.chain([x-6,y-19,x-2,y-12,x-4,y-9,x,y],c[1],2)
- }
-}
-function vein(p,x,y,w,c){
- p.chain(offset([0,0,15,-5,21,-3,w,-8],x,y),c[0],3);
- p.chain(offset([0,-2,15,-7,21,-5,w,-10],x,y),c[3],2);
- p.chain(offset([7,4,21,2,30,4,41,-2],x,y),c[2],2)
-}
-for(let x=0;x<960;x++)for(let y=0;y<512;y++){
- let t=y+18*Math.sin(x*Math.PI/160)+9*Math.sin(x*Math.PI/48);
- let k=t<40||t>483?0:t<92||t>444?1:t<163||t>401?2:t<203||t>347?3:4;
- paper.dot(x,y,air[k])
-}
-for(let [x,y,w] of [[157,97,32],[205,106,9],[459,197,44],[718,125,20],[744,124,6],[799,98,11]]){
- paper.poly([x,y,x+w,y-3,x+w-92,366,x-91,362],'737967')
-}
-for(let [x,w,u] of [[62,42,-8],[221,23,24],[353,51,-28],[554,37,-19],[618,16,11],[870,54,18]])pier(paper,x,w,u,far);
-bank(paper,[0,147,110,192,155,187,194,110,252,103,296,169,417,245,504,208,593,115,651,154,701,121,847,135,897,187,960,147],far,true);
-bank(paper,[0,365,134,330,224,375,315,361,412,290,518,335,643,345,718,407,809,364,843,343,960,365],far);
-mantle(paper,[45,240,120,208,173,209,210,236,246,246,314,265,348,299],far);
-for(let [x,w,d] of [[96,43,14],[426,67,-37],[550,23,-12],[817,76,28],[971,19,-21]])pier(spans,x,w,d,bridge);
-bank(spans,[0,52,64,91,120,134,171,168,225,132,291,128,345,179,420,235,489,129,561,77,600,140,664,129,722,187,851,208,935,140,990,112,1088,52],bridge,true);
-mantle(spans,[122,218,143,179,179,159,225,136,267,131,290,132,315,149,338,176,356,220,353,237,381,256],bridge);
-mantle(spans,[549,298,565,273,572,250,597,235,624,235,647,224,689,215,704,227,724,232,759,264,766,283,796,303],bridge);
-for(let [x,y,w,h] of [[65,352,87,51],[341,418,114,67],[465,465,265,63],[729,372,127,72],[914,427,93,70]])slab(spans,x,y,w,h,bridge);
-bank(spans,[0,419,83,342,124,341,213,403,278,442,382,378,464,354,536,433,671,438,798,342,873,367,949,426,1088,419],bridge);
-pier(shelves,173,65,27,shelf,[0,100,94,105,119,72,166,69,178,44,211,40,234,48,259,56,279,37,312,34,349,49,362,56,376,61,421,90,512,100].map((v,k)=>k%2?v/100:v));
-pier(shelves,574,49,-23,shelf);
-for(let [x,y,w] of [[157,166,58],[159,178,49],[165,194,30],[570,291,43],[573,274,28],[124,327,55]])vein(shelves,x,y,w,shelf);
-bank(shelves,[0,420,91,380,175,303,249,328,276,359,351,378,394,369,449,390,520,331,582,309,615,351,689,403,816,420],shelf);
-for(let [x,y,w,h] of [[74,395,87,54],[229,360,61,52],[298,389,108,29],[452,381,91,48],[472,350,62,64],[598,377,92,35],[694,421,73,31]])slab(shelves,x,y,w,h,shelf);
-fissure(shelves,164,214,1,shelf);fissure(shelves,551,307,-1,shelf);
-bank(rim,[0,69,127,36,200,54,255,107,324,143,372,68,400,74,549,53,676,85,721,101,804,46,944,69],near,true);
-bank(rim,[0,467,144,430,203,461,373,442,450,399,506,372,572,406,665,389,746,433,827,435,944,467],near);
-for(let [x,y,w,h] of [[13,466,87,26],[57,460,74,38],[368,444,104,50],[429,420,76,54],[478,400,90,44],[606,430,61,47],[734,450,73,49]])slab(rim,x,y,w,h,near);
-// An overhang closes the opposite side of each wrapped sheet. Don't layer
-// four horizontal joins at the same world height.
-bank(shelves,[0,39,70,73,174,100,247,46,483,59,514,133,592,116,679,25,735,61,816,39],shelf,true);
 function settle(p,c){
  // Only retain outcrops growing from a real wall of this plane.
  const seen=new Uint8Array(p.w*p.h),q=new Int32Array(seen.length);
@@ -126,7 +52,7 @@ function settle(p,c){
  // Shared border samples prevent horizontal jumps at panel boundaries.
  for(let y=0;y<512;y++)p.dot(p.w-1,y,pixel(p,0,y))
 }
-settle(paper,far);settle(spans,bridge);settle(shelves,shelf);settle(rim,near);
+settle(paper,["","30434c"]);settle(spans,["","263342"]);settle(shelves,["","1c2934"]);settle(rim,["","1c2331"]);
 paper.save('CaveFar');spans.save('CaveArch');shelves.save('CaveShelf');rim.save('CaveSpurs');
 // West cliff. Last pixel column is 2103. The first terrain vertex covers 2104..2119.
 const mouth=new Pix(720,344),vault=new Pix(780,310);
@@ -315,3 +241,28 @@ for(let [x,y,d] of [[182,182,-1],[188,116,1],[554,244,-1],[553,186,1],[446,292,1
  }
 }
 settled(seams,'Lodes');
+// Only the cliff path uses these rooted shelves. Keep the west field scree.
+const {tuft,root}=require('./Understory.cjs');
+for(let id=0;id<3;id++){
+ let p=new Pix(84,48);
+ let rocks=[[[9,53,37],[31,41,24],[6,36,14]],[[26,49,43],[7,41,28],[41,37,17]],[[1,36,34],[21,46,26],[45,30,11]]][id];
+ for(let [x,w,h] of rocks)slab(p,x,47,w,h,shale,id===1);
+ if(id!==1)root(p,33,46,-19,-13,4,1,67);
+ for(let k=0;k<4;k++)tuft(p,12+k*18,47,7,5+(k*3+id*5)%11,k+10*id);
+ p.save('Talus'+id);normal(p,'Talus'+id)
+}
+// Three mossy banks, used only by the seven entrance placements in Town.json.
+for(let id=0;id<3;id++){
+ const p=new Pix(88,88);
+ const beds=[
+  [[6,65,50,43],[21,78,63,40],[5,87,60,22],[51,87,33,15]],
+  [[18,73,61,64],[2,75,49,33],[25,87,60,31],[8,87,45,16]],
+  [[27,75,50,43],[1,82,58,31],[50,87,37,18],[15,87,41,14]]
+ ][id];
+ for(let [x,y,w,h] of beds)slab(p,x,y,w,h,shale,id===2);
+ let [x,y,w,h]=beds[0],a=x+Math.round(w*.47),b=y-h+6;
+ for(let u=0;u<3;u++)tuft(p,a+5*u,b,6+u,7+u*2,id*2+u);
+ root(p,a+3,b-2,-8-id*7,h,5,2,49+id);
+ for(let k=0;k<3;k++)tuft(p,14+k*27,86,8,11+(k*3+id*5)%11,k+12*id);
+ p.save('TBasalt'+id);normal(p,'TBasalt'+id)
+}

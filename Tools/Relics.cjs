@@ -1,5 +1,6 @@
 // Silhouettes grow from a contact edge. Ceiling variants are inverted at placement.
 const {Pix,slab,beard,shale:stoneTones,normal}=require('./Bedrock.cjs');
+const wild=require('./Understory.cjs');
 const sheet=new Pix(384,1680);
 const ink='21202d',rock='3f3946',shale='544e5e',slate='797678',wet='adb6a3',wood='56303a',oak='95543c',rust='b67343',gold='efa85b',moss='45624f',leaf='82a367';
 for(let id=0;id<21;id++)for(let n=0;n<4;n++){
@@ -47,7 +48,17 @@ for(let id=0;id<21;id++)for(let n=0;n<4;n++){
    b(x+Math.sin(j*4+k*.25)*5+j*5,k+h,1,1,c);if(k===13)b(x+j*5-2,k+h-1,1,1,'fffbd1')}
  }
  switch(id){
- case 0:roots(42,0,1.18,false);roots(60,0,.69,true);stone(48,0,20,9);break;
+ case 0:
+  stone(48,0,20,9);
+  wild.root(p,49,79,-17,-55,9,2,327);
+  wild.root(p,52,79,28,-42,6,2,73);
+  wild.root(p,44,79,-34,-30,5,2,7);
+  for(let k=0;k<15;k++){let x=31+k*2;
+   let h=6+Math.round(8*Math.sin(k*.47)**2);
+   L(x,1,x-2,h,moss,2);L(x,2,x-2,h-1,'285949');
+   if(k%4===2)for(let t=0;t<h+10;t++){b(x-2,t,1,1,'285949');if(t%6===1)b(x-3,t,3,1,moss)}
+  }
+  break;
  case 1:
   P([20,0,29,33,32,38,40,45,46,41,48,36,61,29,59,19,71,0],'181924');
   stone(29,0,16,41);stone(62,0,20,31);stone(40,34,15,16);
@@ -89,7 +100,8 @@ for(let id=0;id<21;id++)for(let n=0;n<4;n++){
   L(34,1,54,22,wood,3);L(35,1,55,22,rust);C([46,28,54,23,59,15],slate,3);C([46,29,55,24,60,16],wet);
   b(27,1,10,8,oak);b(28,3,8,5,wood);b(26,7,12,2,rust);b(31,5,2,2,slate);rubble(52,0);break;
  case 10:
-  P([11,3,22,7,58,9,85,6,81,1,52,0,19,0],'2b414a');b(14,5,68,1,'61808a');
+  P([9,2,10,10,84,10,86,1,52,0,19,0],'244954');b(13,8,71,2,'40706d');b(14,10,69,1,'7d9b87');
+  for(let x=0;x<64;x+=4)b(15+x,7,3,1,((x+4*n)%28<9)?'64908a':'3a6160');
   for(let i=0;i<7;i++)b(16+(i*13+n*2)%62,1+i%5,2+i%4,1,i%2?'99b4bd':'426583');
   L(47-n*2,4,50+n*2,4,'c7dce0');stone(19,0,9,5);stone(77,0,8,5);break;
  case 11:
@@ -97,7 +109,7 @@ for(let id=0;id<21;id++)for(let n=0;n<4;n++){
    for(let t=0;t<3;t++){let y=(n*6+i*13+t*25)%47;L(x-1,y,x-1,y+4+i%6,i%2?'70b3bc73':'b4e0d991')}}
   stone(35,0,9,12);stone(58,0,10,9);break;
  case 12:stone(49,0,19,13);for(let i=0;i<8;i++){let x=29+5*i,y=6+Math.sin(.35*i)*5;L(x,y,x+4,y+2,moss,4);L(x,y+1,x+4,y+3,leaf);L(x,y,x-1,y-4-i%4,moss)}
-  cap(61,10,4,9,2,true);cap(67,6,3,7,1,false);break;
+  wild.tuft(p,36,73,11,17,22);wild.tuft(p,51,73,12,11,71);cap(61,10,4,9,2,true);cap(67,6,3,7,1,false);break;
  case 13:
   fan(p,43,80,31,28,1);
   fan(p,57,80,12,15,-1);L(44,34+6*n,44,36+6*n,'86a6a9');break;
@@ -187,3 +199,31 @@ for(let id=0;id<33;id++){
 const start='// BEGIN FOOTPRINTS',end='// END FOOTPRINTS',source=fs.readFileSync(runtime,'utf8');
 if(!source.includes(start))throw Error('No contact table');
 fs.writeFileSync(runtime,source.slice(0,source.indexOf(start))+start+'\n'+rows.join('\n')+'\n            '+source.slice(source.indexOf(end)))
+
+// A flooded shelf has a dark reflected bank, a shallow amber margin and
+// horizontal bands of broken light. Keep all four poses on the same shoreline.
+const tarn=new Pix(576,16);
+for(let frame=0;frame<4;frame++){
+ let a=new Pix(144,16);
+ for(let x=0;x<144;x++){
+  const depth=Math.min(14,2+Math.min(x,143-x)*.48);
+  for(let j=0;j<depth;j++){
+   let u=x+Math.round((j%3+.25)*Math.sin(j*.9+frame*1.57+x*.1));
+   const v=Math.cos(u*.095)+Math.sin(u*.21)*.49+Math.cos(u*.43)*.16;
+   let c=v>.41?'203940':v>-.2?'254b54':v>-.65?'376262':'54776a';
+   if(j>10&&v<0)c='23404a';
+   if(j>depth-2)c='32424a';
+   a.dot(x,2+j,c);
+  }
+ }
+ for(let [x,w,j] of [[22,15,3],[97,27,2],[118,9,6],[9,22,1],[56,10,5],[44,14,8],[55,5,1],[34,8,10],[102,7,9],[66,8,11],[91,15,4]]){
+  let u=x+Math.round(2*Math.sin(frame*1.57+j));
+  a.box(u,j+2,w,1,j<4?'80af9399':'638a8a9b')
+ }
+ a.line(6,2,136,2,'7eac99');a.line(23,2,39,2,'b9c9ac');a.line(112,2,131,2,'aab99d');
+ let w=frame*3+1;
+ a.line(86-w,7,86-w*.4,7,'aac4a8');a.line(86+w*.3,7,86+w,7,'89a799');
+ slab(a,0,15,19,9);slab(a,123,15,21,12);wild.tuft(a,136,14,4,10,67);
+ tarn.paste(a,144*frame,0)
+}
+tarn.save('DTarn')
