@@ -34,14 +34,42 @@ for (const room of town.rooms) {
   assert(facade,room.label+' missing facade');
   assert(Math.abs(room.door-room.x) < sprite(room.facade).width/2,room.label+' unreachable entrance');
   assert(Math.abs(room.exit) < 123,room.label+' wall at entrance');
-  aligned(room.art,'Glow');
-  aligned(room.art,'_N');
   aligned(room.facade,'_N');
 }
 assert(Math.abs(town.rooms[0].door-town.rooms[1].door)>40,'overlapping entrances');
 for (const key of ['TForge','TGoods','TInn','TWood','TBread','TChurch','TWell','TMarket','TBridge'])
   assert.equal(town.objects.filter(e=>e.id===key).length,1,key);
 assert.equal(town.objects.filter(e=>e.id==='TGate').length,2);
+const plans=JSON.parse(fs.readFileSync(dir+'Rooms.json'));
+const atlas=sprite('Fittings'), pieces=new Map();
+assert.equal(plans.rooms.length,town.rooms.length);
+for(const p of plans.pieces){
+  assert(!pieces.has(p.id) && p.x>=0 && p.y>=0 && p.x+p.w<=atlas.width && p.y+p.h<=atlas.height,p.id);
+  for(const b of pieces.values())
+    assert(p.x>=b.x+b.w||p.x+p.w<=b.x||p.y>=b.y+b.h||p.y+p.h<=b.y,p.id+' overlaps '+b.id);
+  let painted=false;
+  for(let x=p.x;x<p.x+p.w;++x) for(let y=p.y;y<p.y+p.h;++y)
+    if(atlas.data[4*((atlas.height-1-y)*atlas.width+x)+3])painted=true;
+  assert(painted,'empty '+p.id);
+  pieces.set(p.id,p);
+}
+for(const [i,room] of plans.rooms.entries()){
+  for(const item of room.items)assert(pieces.has(item.id),item.id);
+  assert.equal(room.items.find(t=>t.id==='Door').x,town.rooms[i].exit);
+  for(const id of ['Door','OakFloor','Post','Window',...(i?['Ironwork','Shelf','Counter','Anvil']:['Bed','Table','Hearth','Chair'])])
+    assert(room.items.some(t=>t.id===id),'missing '+id);
+}
+for(const name of ['CaveFar','CaveShelf','CaveSpurs']){
+  assert.equal(sprite(name).width,960);assert.equal(sprite(name).height,512);
+}
+const road=town.objects.filter(e=>e.kind==='facade'&&!['TSilk','TLight'].includes(e.id)).sort((a,b)=>a.x-b.x);
+const gaps=road.slice(1).map((b,i)=>{
+  const a=road[i];
+  const trees=town.objects.filter(e=>e.kind==='wind'&&!e.id.startsWith('Briar')&&e.x>a.x&&e.x<b.x);
+  assert(trees.length>=2,'bare road near '+a.id);
+  return b.x-a.x-(sprite(a.id).width+sprite(b.id).width)/2;
+});
+console.log(pieces.size+' interior parts, clear spans '+Math.min(...gaps)+' – '+Math.max(...gaps)+' pixels');
 const ground = town.ground.concat(valley.ground);
 for (let i=1; i<ground.length; i++) {
   const u=ground[i-1], v=ground[i];
@@ -60,7 +88,7 @@ for (const e of town.objects) {
 }
 for (const width of [286,512,698,852]) {
   let peak = 0;
-  for (let x=-5120+width/2; x<=2112-width/2; x++) {
+  for (let x=ground[0].x+width/2; x<=2112-width/2; x++) {
     let count=0;
     for (const s of sectors.values()) {
       const on = Math.abs(x-s.center)-s.radius-width/2<68;

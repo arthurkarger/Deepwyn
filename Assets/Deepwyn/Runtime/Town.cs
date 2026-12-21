@@ -161,7 +161,7 @@ namespace Deepwyn
         public void RestoreRoom(int room){passage.Restore(room);SwapRoom();}
         void SwapRoom()
         {
-            // Only one room exists at any time. Its own physics lives outside the valley bounds.
+            // Only one room exists at any time. The outside lane is inactive while both occupy the same coordinates.
             fx.ClearWeather();
             outside.SetActive(!Inside);
             if(Inside){

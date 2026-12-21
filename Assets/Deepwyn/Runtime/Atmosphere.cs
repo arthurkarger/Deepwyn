@@ -92,14 +92,14 @@ namespace Deepwyn
                     float u=c.x+Random.Range(-w*.5f,w*.5f+48);
                     if(u<1505)Emit(drops,u,c.y+h*.57f);
                 }
-                if(Town.RiverOrLake(x)&&Random.value<scene.Rain*q){
+                if(c.x<1550&&Town.RiverOrLake(x)&&Random.value<scene.Rain*q){
                     for(int j=0;j<life.Length;j++)if(life[j]<=0){
                         life[j]=.28f;var s=ripples[j]=pool.Get();s.transform.position=new Vector3(x,-14,0)/16;break;
                     }
                 }
             }
             for(int i=0;i<life.Length;i++)if(life[i]>0){
-                life[i]-=dt;var s=ripples[i];
+                life[i]=c.x>=1588?0:life[i]-dt;var s=ripples[i];
                 if(life[i]<=0){pool.Release(s);continue;}
                 float k=life[i]/.28f;var pos=s.transform.position;
                 pos.y=(-14+6*Mathf.Sin(k*Mathf.PI))/16;s.transform.position=pos;

@@ -141,47 +141,9 @@ for(let x of [154,346,433,712,804,1392])place('Fence',x,floor(x)-3,-7);
 for(let x of [62,378,537,887,1023,1310,1442,1512,1563,1671,1752,1968,2028,2082])place('Scree'+ir(0,2),x,floor(x)-4,-6,1,'lit',r()>.5);
 for(let x of [16,42,85,134,169,325,371,397,434,504,544,621,709,802,865,928,979,1015,1045,1100,1149,1229,1267,1291,1320,1401,1447,1472,1514])place('Briar'+ir(0,4),x,floor(x)-5,-3,1,'wind',r()>.5);
 for(let x of [0,70,452,976,1030,1243,1438])place('Briar1',Math.round(256+(x-256)*1.16),-19,21,1.16,'front');
-let cave=new Pix(720,344);
-for(let y=0;y<344;y++)cave.box(Math.max(0,67-y*.54+Math.sin(y*.11)*6),y,720,1,mix('100e24','375772',y/340));
-for(let i=0;i<30;i++){let x=ir(81,720),y=ir(30,105),w=ir(12,50);cave.poly([x-w,0,x,y+ir(38,200),x+w,0],pick(['18203a','132038','1e2d4e']))}
-for(let [v,col] of [[255,['1c2643','243958','32536b','46727c']],[307,['151932','202340','263451','395571']]]){
- for(let x=28;x<720;x+=ir(14,44)){let h=ir(42,159);stone(cave,x,v+30,ir(34,96),h,col);if(r()<.7)cave.poly([x-10,v-10,x-2,v-h-25,x+6,v-21],col[1])}}
-for(let y=154;y<328;y++)for(let x=0;x<720;x++){
- let k=(y*cave.w+x)*4;
- if(cave.im.data[k+3])cave.dot(x,y,mix([...cave.im.data.slice(k,k+3)],'417790',Math.pow(Math.sin(Math.PI*(y-154)/174),2)*(.46+.19*Math.sin(x*.04+y*.005))));
-}
-for(let i=0;i<21;i++){
- let x=43+Math.floor(i*32+11*Math.sin(i*25)),y=284,h=16+Math.floor(47*(.5+.5*Math.cos(2*i))),w=h*.27;
- cave.poly([x-w,y,x-4,y-h*.49,x,y-h,x+3,y-h*.72,x+w,y],'1a3045');
- cave.poly([x,y-h,x+3,y-h*.72,x+w,y,x+2,y-h*.28],'37566a');
-}
-for(let i=0;i<55;i++){
- let x=Math.round(18+i*12),y=284,h=14+Math.floor(15*Math.sin(i*32));
- stone(cave,x,y,37,h+13,['12172c','171f38','263956','355069'])
-}
-cave.save('Chasm');place('Chasm',1872,-79,-39,1,'cave');
-let roof=new Pix(780,310);
-for(let x=0;x<780;x++){let h=x<140?Math.min(252,Math.round(330-1.24*x)):Math.round(123+24*Math.sin(x/41)+14*Math.sin(x/23));
- let rim=182-1.42*x+8*Math.sin(x/7);roof.box(x,Math.max(0,rim),1,h-Math.max(0,rim),'121428');
- if(x<135){stone(roof,x,Math.floor(rim+52),ir(29,48),ir(21,42),shale);if(r()<.31)crown(roof,x,rim+5,7,4,fernPal[1],fernPal[2])}
- if(x>55 && x%9===0){let w=ir(3,16),a=ir(8,69);
- roof.poly([x-w,h-16,x-w*.62,h+9,x-2,h+a,x+w,h-20],shale[0]);roof.poly([x-1,h+a,x+w,h-20,x+1,h-6],shale[1]);if(x<195||r()<.15)roof.chain([x,h-6,x+3,h+16,x,h+26,x+2,h+ir(31,57)],'503441',ir(1,2))}
-}
-for(let i=0;i<45;i++)stone(roof,ir(145,762),ir(19,88),ir(30,98),ir(26,80),['101227','17182e','20233a','302e4b']);
-for(let x=16;x<138;x+=ir(14,24)){
- let y=195-1.42*x+8*Math.sin(x/7);stone(roof,x,y+24,ir(43,64),ir(38,59),slate);
- crown(roof,x,y-19,18,6,fernPal[1],fernPal[3]);
- for(let j=0;j<4;j++){
- let a=x+ir(2,11);roof.chain([a,y-15,a-4,y,a-2,y+10,a-6,y+ir(14,33)],pick(fernPal.slice(0,3)),1)
- }
-}
-for(let x=135;x<758;x+=ir(12,25)){
- let y=Math.round(123+24*Math.sin(x/41)+14*Math.sin(x/23)),len=ir(16,57);
- roof.poly([x-17,y-27,x-8,y+6,x,y+len,x+9,y+4,x+20,y-20],'1d203a');
- roof.poly([x-17,y-27,x-8,y+6,x,y+len,x-4,y,x+6,y-14],'292941');
- roof.chain([x-10,y-9,x-4,y+10,x,y+len],'3d3a53')
-}
-roof.save('Vault');place('Vault',1829,-32,-18,1,'cave');
+require('./Galleries.cjs');
+place('Chasm',1872,-79,-39,1,'cave');
+place('Vault',1829,-32,-18,1,'cave');
 let crystal=new Pix(50,42);
 for(let [x,t,h,w] of [[20,-11,24,9],[25,6,36,10],[32,10,16,6],[16,-8,12,5],[27,2,19,6]]){let y=40-h;crystal.poly([x-w/2,41,x+t-w/2,y+6,x+t,y,x+t+w/2,y+6,x+w/2,41],'2088a0');crystal.poly([x,41,x+t,y+7,x+t+w/2,y+6,x+w/2,41],'55c7c6');crystal.chain([x+t-w/2,y+6,x+t,y,x+t+w/2,y+6,x+t,y+8,x,41],'a8fcea')}
 crystal.save('Quartz');for(let x of [1612,1805,1950,2025]){place('Quartz',x,floor(x),-4,1,'glow',x%2===0);lamp(x,floor(x)+17,69,'quartz')}
