@@ -30,7 +30,7 @@ namespace Deepwyn.Editor
         {
             if(!Application.isBatchMode)EditorApplication.delayCall+=FirstOpen;
         }
-        static bool Ready()=>File.Exists(Prefab)&&AssetDatabase.LoadAllAssetsAtPath(Art+"DSwing.png").OfType<Sprite>().Count()==40;
+        static bool Ready()=>File.Exists(Prefab)&&AssetDatabase.LoadAllAssetsAtPath(Art+"Fittings.png").OfType<Sprite>().Any(s=>s.name=="Fit_HearthGlow");
         static void FirstOpen()
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode)return;
@@ -63,7 +63,7 @@ namespace Deepwyn.Editor
                 var imp=(TextureImporter)AssetImporter.GetAtPath(file);
                 string key=Path.GetFileNameWithoutExtension(file);
                 bool mining=Sheets.TryGetValue(key,out var spec);
-                bool normal=key.EndsWith("_N"),sheet=mining||key=="Explorer"||key=="TTrim";
+                bool normal=key.EndsWith("_N"),sheet=key=="Fittings"||mining||key=="Explorer"||key=="TTrim";
                 imp.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Sprite;
                 imp.maxTextureSize=4096;imp.filterMode=FilterMode.Point;imp.wrapMode=TextureWrapMode.Clamp;
                 imp.npotScale=TextureImporterNPOTScale.None;imp.mipmapEnabled=false;imp.anisoLevel=0;
@@ -85,7 +85,15 @@ namespace Deepwyn.Editor
                 dp.InitSpriteEditorDataProvider();
                 var old=dp.GetSpriteRects();
                 var frames=new List<SpriteRect>();
-                if(mining){
+                if(key=="Fittings"){
+                    var plan=JsonUtility.FromJson<Lodgings>(File.ReadAllText(Data+"Rooms.json"));
+                    foreach(var part in plan.pieces){
+                        string id="Fit_"+part.id;
+                        var prior=Array.Find(old,a=>a.name==id);
+                        frames.Add(new SpriteRect{name=id,rect=new Rect(part.x,part.y,part.w,part.h),
+                            alignment=SpriteAlignment.Custom,pivot=new Vector2(.5f,0),spriteID=prior==null?GUID.Generate():prior.spriteID});
+                    }
+                }else if(mining){
                     for(int row=0;row<spec.rows;row++)for(int col=0;col<spec.columns;col++){
                         string id=key+"_"+(row*spec.columns+col);
                         var before=Array.Find(old,a=>a.name==id);
@@ -111,7 +119,14 @@ namespace Deepwyn.Editor
             var platform=atlas.GetPlatformSettings("DefaultTexturePlatform");
             platform.textureCompression=TextureImporterCompression.Uncompressed;atlas.SetPlatformSettings(platform);
             var existing=atlas.GetPackables();if(existing.Length>0)atlas.Remove(existing);
-            atlas.Add(new[]{"DStone","DEdge","DSwing","DChip","DRelief","DFire","DDrop","Explorer","TTrim","TGarden","TCart","TCrates","TBench","TLight","TMarket","TPot","TWell","TFringe0","TFringe1","TFringe2","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
+            atlas.Add(new[]{"Fittings","TSilk","TSilkGlow","TSpring","TLightGlow","DStone","DEdge","DSwing","DChip","DRelief","DFire","DDrop","Explorer","TTrim","TGarden","TCart","TCrates","TBench","TLight","TMarket","TPot","TWell","TFringe0","TFringe1","TFringe2","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
+            var houses=Directory.GetFiles(Art,"*.png").Select(p=>Path.GetFileNameWithoutExtension(p))
+                .Where(id=>id.StartsWith("THouse")||id.StartsWith("TGate")||id.StartsWith("TChurch")
+                    ||id.StartsWith("THome")||id.StartsWith("TOutfit")||id.StartsWith("TForge")
+                    ||id.StartsWith("TInn")||id.StartsWith("TBread")||id.StartsWith("TGoods")
+                    ||id.StartsWith("TWood")||id=="Hearth"||id=="TWall")
+                .Where(id=>!id.EndsWith("_N")).Select(id=>(Object)Get<Texture2D>(Art+id+".png"));
+            atlas.Add(houses.ToArray());
             EditorUtility.SetDirty(atlas);
         }
         static RuleTile MakeBedrock()
@@ -181,8 +196,12 @@ namespace Deepwyn.Editor
                 ArtSprite(e.id);
                 if(e.kind=="facade")ArtSprite(e.id+"Glow");
             }
-            foreach(var room in city.rooms){ArtSprite(room.art);ArtSprite(room.art+"Glow");}
-            foreach(string id in new[]{"Ridge","Wilds","TSkyline"})ArtSprite(id);
+            var lodge=JsonUtility.FromJson<Lodgings>(File.ReadAllText(Data+"Rooms.json"));
+            var parts=AssetDatabase.LoadAllAssetsAtPath(Art+"Fittings.png").OfType<Sprite>().Select(s=>s.name).ToHashSet();
+            if(lodge.rooms.Length!=city.rooms.Length||parts.Count!=lodge.pieces.Length)throw new InvalidDataException("Rooms");
+            foreach(var room in lodge.rooms)foreach(var p in room.items)
+                if(!parts.Contains("Fit_"+p.id))throw new InvalidDataException(p.id);
+            foreach(string id in new[]{"Ridge","Wilds","CaveFar","CaveShelf","CaveSpurs"})ArtSprite(id);
             var trims=AssetDatabase.LoadAllAssetsAtPath(Art+"TTrim.png").OfType<Sprite>().Select(s=>s.name).ToHashSet();
             foreach(var pose in poses)if(!trims.Contains("trim_"+pose))throw new InvalidDataException("Seams "+pose);
             foreach(var sheet in Sheets){
@@ -191,7 +210,7 @@ namespace Deepwyn.Editor
             }
             foreach(string name in new[]{"earth","strike","metal","chime","crumble","gather","kindle","satchel","shift","snap"})
                 Get<AudioClip>(Data+"Audio/"+name+".ogg");
-            foreach(string name in new[]{"DeepLake","DPanel","DSlot","DButton","DItems","DMark"})ArtSprite(name);
+            foreach(string name in new[]{"DPanel","DSlot","DButton","DItems","DMark"})ArtSprite(name);
             TownChecks.Run(city,map);
             DepthChecks.Run(File.ReadAllText(Data+"Depths.txt"));
             CheckDigCollision();
@@ -228,6 +247,19 @@ namespace Deepwyn.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var report=BuildPipeline.BuildPlayer(new[]{Scene},path,target,BuildOptions.None);
             if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException(report.summary.result.ToString());
+        }
+        // Separate Linux capture build. No test hooks are compiled into normal players.
+        public static void Gallery()
+        {
+            Prepare();
+            Directory.CreateDirectory("Builds/Gallery");
+            var options=new BuildPlayerOptions{
+                scenes=new[]{Scene},locationPathName="Builds/Gallery/Deepwyn.x86_64",
+                target=BuildTarget.StandaloneLinux64,options=BuildOptions.None,
+                extraScriptingDefines=new[]{"DEEPWYN_VISUAL_CHECK"}
+            };
+            var result=BuildPipeline.BuildPlayer(options);
+            if(result.summary.result!=BuildResult.Succeeded)throw new BuildFailedException(result.summary.result.ToString());
         }
         [MenuItem("Deepwyn/Build/Android ARM64")]
         public static void Android()=>Build(BuildTarget.Android,"Builds/Android/Deepwyn.apk");

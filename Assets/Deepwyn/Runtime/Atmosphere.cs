@@ -77,7 +77,7 @@ namespace Deepwyn
                 if(outside&&Random.value<.1f*q*scene.Wind)Emit(leaves,x,c.y+Random.Range(17,106));
                 if(Random.value<q*.35f)Emit(dust,x,x>=MineGrid.Left?c.y+Random.Range(-120,120):scene.Map.Height(x)+Random.Range(3, outside?22:132));
                 if(outside&&Random.value<q*.27f*(1-scene.Light))Emit(fireflies,x,Random.Range(9,59));
-                if(Mathf.Abs(c.x-284)<w*.5f+31&&Random.value<.15f*q)Emit(smoke,284,95);
+                if(Mathf.Abs(c.x-284)<w*.5f+31&&Random.value<.15f*q)Emit(smoke,284,107);
                 if(c.x<w*.5f){
                     foreach(var stack in scene.City.smoke)
                         if(Mathf.Abs(c.x-stack.x)<w*.5f+25&&Random.value<q*.14f)Emit(smoke,stack.x,stack.y);

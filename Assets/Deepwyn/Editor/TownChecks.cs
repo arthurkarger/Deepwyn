@@ -23,6 +23,7 @@ namespace Deepwyn.Editor
             try{
                 room.transform.position=new Vector3(Town.InteriorX,0,0)/16;
                 Town.Walls(room.transform);
+                room.SetActive(false);
                 Physics2D.SyncTransforms();
                 void Floor(float x,float y)
                 {
@@ -38,6 +39,7 @@ namespace Deepwyn.Editor
                         Require(city.Near(new Vector2(e.x,map.Height(e.x)),map)<0,"decorative door "+e.id);
                 }
                 Floor(-286,8);
+                lane.SetActive(false);room.SetActive(true);Physics2D.SyncTransforms();
                 foreach(float side in new[]{-1f,1f}){
                     var hit=Physics2D.Raycast(new Vector2(Town.InteriorX,15)/16,Vector2.right*side,12,1<<8);
                     Require(hit.collider&&Mathf.Abs(hit.distance*16-Town.HalfRoom)<.2f,"side wall");
@@ -47,7 +49,10 @@ namespace Deepwyn.Editor
                     var entrance=ValleyScene.Entrance(d,map);
                     var state=new Passage();
                     Require(!state.Begin(-1)&&city.Near(entrance+Vector2.up*7,map)==-1,"interaction outside door");
-                    Floor(entrance.x,map.Height(entrance.x));Floor(Town.InteriorX+d.exit,0);
+                    room.SetActive(false);lane.SetActive(true);Physics2D.SyncTransforms();
+                    Floor(entrance.x,map.Height(entrance.x));
+                    lane.SetActive(false);room.SetActive(true);Physics2D.SyncTransforms();
+                    Floor(Town.InteriorX+d.exit,0);
                     foreach(int target in new[]{i,-1}){
                         Require(state.Begin(target==i?city.Near(entrance,map):-1)&&!state.Begin(i),"duplicate entry");
                         int changes=0;

@@ -111,6 +111,7 @@ namespace Deepwyn
             lake.SetVector("_Waves",new Vector4(settings.amplitude,settings.frequency,settings.distortion,settings.specular));
             int q=(int)settings.quality;
             lake.SetVector("_Surface",new Vector4(settings.opacity,settings.attenuation,q==0?3:q==1?2:1,rain));
+            lake.SetFloat("_Shore",indoors?0:1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(1472,1588,center.x)));
             lake.SetFloat("_Bloom",q<2?0:q==2?.14f:.24f);
         }
         void OnDestroy()

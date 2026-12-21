@@ -59,9 +59,9 @@ namespace Deepwyn.Editor
                         if(target>=0)ScreenCapture.CaptureScreenshot(Path.Combine(dir,d.art+".png"));
                     }
                 }
-                foreach(var sample in new[]{("Home",-823,.682f,0f),("Outfit",-1066,.02f,.6f),
-                         ("Bridge",-286,.08f,.7f),("Market",-2200,.3f,0f),("Church",-2808,.7f,.2f),
-                         ("Gate",-4866,.49f,0f),("Hearth",286,.685f,0f),("Night",304,.02f,.5f),("Lake",675,.32f,0f),
+                foreach(var sample in new[]{("Home",-954,.682f,0f),("Outfit",-1544,.02f,.6f),
+                         ("Bridge",-286,.08f,.7f),("Market",-5200,.3f,0f),("Church",-6918,.7f,.2f),
+                         ("Gate",-11996,.49f,0f),("Hearth",286,.685f,0f),("Night",304,.02f,.5f),("Lake",675,.32f,0f),
                          ("Wood",1130,.48f,.8f),("Pass",1498,.37f,0f),("Vault",1840,.04f,0f)}){
                     body.position=new Vector2(sample.Item2,game.Map.Height(sample.Item2)+1)/16;
                     body.linearVelocity=Vector2.zero;game.RainOverride=sample.Item4;

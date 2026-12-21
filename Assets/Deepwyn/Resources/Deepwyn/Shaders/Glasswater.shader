@@ -17,6 +17,7 @@ Shader "Deepwyn/Glasswater" {
    float4 _Surface; // opacity, attenuation, reflection grid, rain
    float4 _Tint;
    float _Bloom;
+   float _Shore;
    CBUFFER_END
    half3 readAt(float2 px) {
        return SAMPLE_TEXTURE2D_LOD(_MainTex,sampler_MainTex,(floor(px)+.5)/_View.zw,0).rgb;
@@ -26,34 +27,12 @@ Shader "Deepwyn/Glasswater" {
        float2 px=floor(i.uv*_View.zw);
        float2 world=px+_View.xy-.5*_View.zw;
        half3 dry=readAt(px);
-       if(world.x < -5120.)return half4(dry,1);
-       bool underground=world.x>1472.;
-       bool bridge=world.x> -378. && world.x< -194.;
-       float lake=abs(world.x-649.)/287.;
-       float pond=min(abs(world.x-1775.)/110.,abs(world.x-1968.)/82.);
-       float pool=underground?pond:(bridge?abs(world.x+286.)/92.:lake);
-       float lineY=underground?-40.:(bridge?-16.:-12.);
-       float puddle=0.;
-       if(pool>1.) {
-           // Shallow street water has a finite bowl and evaporates as the rain clears.
-           float nearMarket=abs(world.x+2180.)/60.;
-           float nearInn=abs(world.x+1918.)/42.;
-           float nearGate=abs(world.x+495.)/50.;
-           float nearHome=abs(world.x+855.)/42.;
-           float nearField=abs(world.x-208.)/64.;
-           pool=min(min(nearMarket,nearInn),min(nearGate,min(nearHome,nearField)));
-           pool/= .65+.35*_Surface.w;
-           lineY=nearHome<1.?-4.:nearField<1.?-5.:nearGate<1.?2.:6.;
-           puddle=1.;
-       }
+       // One uninterrupted surface. Retire the shoreline under the cave lip.
+       if(_Shore<=0.||world.x>=1508.)return half4(dry,1);
+       float lineY=-12.;
        float depth=lineY-world.y;
-       if(depth<0.||pool>=1.)return half4(dry,1);
-       float mask=1.-smoothstep(.84,1.,pool);
-       if(puddle>.5){
-           float rim=(1.-pool*pool)*(5.+_Surface.w*8.)+sin(world.x*.32)*.72;
-           if(depth>rim)return half4(dry,1);
-           mask*=.56+.24*_Surface.w;
-       }
+       if(depth<0.)return half4(dry,1);
+       float mask=_Shore*(1.-smoothstep(1438.,1508.,world.x));
        float t=_Time.y;
        float stripe=depth*_Waves.y;
        float crest=sin(stripe+t*1.25+world.x*.023)+.51*sin(stripe*2.36-t*1.84-world.x*.014);
@@ -67,10 +46,10 @@ Shader "Deepwyn/Glasswater" {
            half3 sides=readAt(uv+float2(2,0))+readAt(uv-float2(2,0));
            light=saturate(sides-1.28)*_Bloom;
        }
-       half3 tint=underground?half3(.06,.12,.22):_Tint.rgb;
+       half3 tint=_Tint.rgb;
        c=lerp(c+light,tint,saturate(_Surface.x+_Surface.y*depth/90.));
        float glint=step(1.41,crest)*step(.63,hash(float2(floor((world.x+3*t)/9.),world.y)));
-       if(!underground && _Surface.w>.01) {
+       if(_Surface.w>.01) {
            float2 id=floor(world/float2(17,6));
            float f=hash(id);
            float age=frac(t*1.75+f*17.);

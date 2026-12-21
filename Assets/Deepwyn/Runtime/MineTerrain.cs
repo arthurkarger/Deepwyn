@@ -44,7 +44,8 @@ namespace Deepwyn
         readonly SpriteRenderer marker;
         readonly Sprite curtain;
         readonly ValleyScene world;
-        readonly SpriteRenderer[] lakes=new SpriteRenderer[9];
+        readonly SpriteRenderer[] strata=new SpriteRenderer[27];
+        static readonly string[] Profiles={"CaveFar","CaveShelf","CaveSpurs"};
         public float FireGain {get;private set;}
         static Tile[] Tiles(string name,int n,bool solid=false)
         {
@@ -81,9 +82,12 @@ namespace Deepwyn
                 halo.enabled=false;
             }
             marker=SpriteAt("Aim",24,Resources.Load<Sprite>(Art+"DMark"),flat);marker.enabled=false;
-            for(int i=0;i<9;i++){
-                lakes[i]=SpriteAt("Subterranean lake",-29,Resources.Load<Sprite>(Art+"DeepLake"),flat);
-                lakes[i].enabled=false;
+            for(int k=0;k<3;k++){
+                var sprite=Resources.Load<Sprite>(Art+Profiles[k]);
+                for(int j=k*9;j<(k+1)*9;j++){
+                    strata[j]=SpriteAt(Profiles[k],-35+k*4,sprite,flat);
+                    strata[j].enabled=false;
+                }
             }
             foreach(var t in grid.Torches)Fire(t.Key);
         }
@@ -214,6 +218,29 @@ namespace Deepwyn
                 (cost[k],distance)=(distance,cost[k]);(candidates[k],i)=(i,candidates[k]);
             }
         }
+        // The fixed mouth and the excavated galleries share one continuous backdrop.
+        void Recesses(Vector2 center,Vector2 size)
+        {
+            float d=Mathf.InverseLerp(12,1280,-center.y);
+            Color tint=Color.Lerp(new Color(.99f,.72f,.51f),new Color(.72f,.85f,1f),Mathf.SmoothStep(0,1,d*3));
+            tint=Color.Lerp(tint,new Color(.5f,.67f,.89f),Mathf.InverseLerp(.45f,1,d));
+            for(int k=0;k<3;k++){
+                float depth=k==0?.26f:k==1?.135f:.052f;
+                float left=1596+Mathf.Round(Mathf.Max(0,center.x-1760)*depth);
+                float baseY=-276+Mathf.Round((center.y+24)*depth);
+                int cx=Mathf.FloorToInt((center.x-left)/960),cy=Mathf.FloorToInt((center.y-baseY)/512);
+                for(int j=0;j<9;j++){
+                    int x=cx+j%3-1,y=cy+j/3-1;
+                    float px=left+480+x*960,py=baseY+y*512;
+                    var b=strata[9*k+j];
+                    b.enabled=x>=0&&Mathf.Abs(px-center.x)<=size.x*.5f+481&&Mathf.Abs(py+256-center.y)<=size.y*.5f+257;
+                    if(!b.enabled)continue;
+                    b.flipX=(x&1)!=0;b.flipY=(y&1)!=0;
+                    b.transform.position=new Vector3(px,py+(b.flipY?512:0),0)/16;
+                    b.color=tint;
+                }
+            }
+        }
         public void Tick(Vector2 center,Vector2 size,float clock,Atmosphere fx)
         {
             Stream(center,size);
@@ -221,17 +248,7 @@ namespace Deepwyn
             int q=(int)world.Settings.quality;
             int count=near?Mathf.Min(lamps.Length,1+q*2):0;
             for(int j=0;j<lamps.Length;j++){cost[j]=140000;candidates[j]=-1;}
-            // Reflected repeats join at the dark margins. Distant spires move slower than the wall.
-            int cx=Mathf.FloorToInt((center.x-Left)*.82f/576),cy=Mathf.FloorToInt((center.y+278)*.9f/384);
-            for(int j=0;j<9;j++){
-                int x=cx+j%3-1,y=cy+j/3-1;
-                var b=lakes[j];b.enabled=near&&x>=0;
-                if(!b.enabled)continue;
-                b.flipX=(x&1)!=0;
-                b.transform.position=new Vector3(Mathf.Round(Left+288+x*576+Mathf.Max(0,center.x-Left)*.18f),
-                    Mathf.Round(-267+y*384+(center.y+30)*.1f),0)/16;
-                b.color=new Color(.72f,.76f,.88f);
-            }
+            Recesses(center,size);
             FireGain=0;
             foreach(var pair in torches){
                 int i=pair.Key;var f=pair.Value;

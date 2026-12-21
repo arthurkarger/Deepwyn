@@ -60,8 +60,8 @@ namespace Deepwyn
         }
         void Terrain()
         {
-            BuildLane(Map).transform.SetParent(transform,false);
-            var grid=new GameObject("Bedrock").AddComponent<Grid>();grid.transform.SetParent(transform);
+            BuildLane(Map).transform.SetParent(outside.transform,false);
+            var grid=new GameObject("Bedrock").AddComponent<Grid>();grid.transform.SetParent(outside.transform,false);
             var tile=new GameObject("Shale").AddComponent<Tilemap>();tile.transform.SetParent(grid.transform,false);
             var renderer=tile.gameObject.AddComponent<TilemapRenderer>();renderer.mode=TilemapRenderer.Mode.Chunk;
             renderer.sharedMaterial=lit;renderer.sortingOrder=12;

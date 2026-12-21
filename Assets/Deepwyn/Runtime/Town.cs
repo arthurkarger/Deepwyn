@@ -17,9 +17,9 @@ namespace Deepwyn
         public Valley.Lantern[] lights;
         public Door[] rooms;
         public const float InteriorX=-6200, HalfRoom=128;
-        public const int West=-5120;
+        public const int West=-12288;
         public static bool Bridge(float x)=>x>=-387 && x<=-185;
-        public static bool RiverOrLake(float x)=>(x>-378&&x<-194)||(x>362&&x<936);
+        public static bool RiverOrLake(float x)=>x>=West&&x<1488;
         public int Near(Vector2 p,Valley map)
         {
             if(Mathf.Abs(p.y-map.Height(p.x))>3)return -1;
@@ -117,12 +117,8 @@ namespace Deepwyn
             var all=new List<Valley.Element>(Map.layers);
             void Back(string id,int x,int y,int order,float depth,string kind,bool flip)
                 =>all.Add(new Valley.Element{id=id,x=x,y=y,order=order,depth=depth,kind=kind,flip=flip});
-            Back("Ridge",-439,-17,-82,.14f,"ridge",true);
-            Back("Wilds",-716,-17,-72,.39f,"distance",true);
-            Back("Wilds",-2011,-17,-72,.39f,"distance",false);
-            Back("TSkyline",-565,-17,-62,.53f,"district",false);
-            Back("TSkyline",-1783,-17,-62,.53f,"district",true);
-            Back("TSkyline",-3001,-17,-62,.53f,"district",false);
+            for(int i=1;i<=3;i++)Back("Ridge",520-i*959,-17,-82,.14f,"ridge",i%2!=0);
+            for(int i=1;i<=5;i++)Back("Wilds",579-i*1295,-17,-72,.39f,"distance",i%2!=0);
             Map.layers=all.ToArray();
         }
         void LoadDistrict(District sector)
@@ -172,8 +168,7 @@ namespace Deepwyn
                 var d=City.rooms[Room];
                 interior=new GameObject(d.label);interior.transform.position=new Vector3(Town.InteriorX/P,0,0);
                 Town.Walls(interior.transform);
-                var picture=Paint(d.art,-3,lit,interior.transform);Pin(picture,Town.InteriorX,-3);
-                var sparks=Paint(d.art+"Glow",-2,flat,interior.transform);Pin(sparks,Town.InteriorX,-3);embers.Add(sparks);
+                Furnish(Room);
                 void Flame(int dx,int y,float reach)
                 {
                     var lamp=Instantiate(point,interior.transform);
@@ -185,7 +180,7 @@ namespace Deepwyn
                     bloom.transform.localScale=Vector3.one*(reach/90);
                     Pin(bloom,Town.InteriorX+dx,y-reach*58/90);embers.Add(bloom);
                 }
-                if(Room==0){Flame(104,10,72);Flame(35,27,54);Flame(-52,52,69);}
+                if(Room==0){Flame(104,10,72);Flame(28,28,54);Flame(-54,52,69);}
                 else{Flame(-87,46,78);Flame(54,46,82);}
                 // Short casters at the feet of the counter and cabinets.
                 foreach(int offset in Room==0?new[]{-53,20,60}:new[]{-78,-22,80}){
@@ -197,7 +192,7 @@ namespace Deepwyn
                 }
                 Player.Warp(new Vector2(Town.InteriorX+d.exit,.6f),true);
             }else{
-                interior.SetActive(false);Destroy(interior);roomLights.Clear();embers.Clear();
+                interior.SetActive(false);Destroy(interior);roomLights.Clear();embers.Clear();roomGlow.Clear();
                 Player.Warp(Entrance(City.rooms[passage.Door],Map),false);
             }
             Physics2D.SyncTransforms();
@@ -214,9 +209,9 @@ namespace Deepwyn
                 l.enabled=i<=1+q;l.shadowsEnabled=i==0&&q>0;
                 l.intensity=(i==2?.46f:.86f)+.054f*Mathf.Sin(age*8+i)+.047f*Mathf.Sin(age*17-i);
             }
+            foreach(var s in roomGlow)s.color=new Color(1,1,1,.88f+.09f*Mathf.Sin(age*8));
             for(int i=0;i<embers.Count;i++)
-                embers[i].color=i==0?new Color(1,1,1,.88f+.1f*Mathf.Sin(age*8)):
-                    new Color(1,.52f,.12f,(i>=3?.08f:.23f)+.03f*Mathf.Sin(age*7+i));
+                embers[i].color=new Color(1,.52f,.12f,(i>=2?.08f:.23f)+.03f*Mathf.Sin(age*7+i));
         }
         void Interact(float dt)
         {
