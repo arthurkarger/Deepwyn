@@ -15,11 +15,17 @@ namespace Deepwyn
             if(game==null){Debug.LogError("Missing root");Application.Quit(2);return;}
             game.StartCoroutine(game.CaptureRoute());
         }
+        // Feed the queued states to the next gameplay poll, only in capture builds.
+        void LateUpdate()=>InputSystem.Update();
         IEnumerator CaptureRoute()
         {
             Application.runInBackground=true;
+            // Virtual displays may have no focused window during capture.
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.updateMode=InputSettings.UpdateMode.ProcessEventsManually;
             Directory.CreateDirectory("Frames");
             var keyboard=InputSystem.AddDevice<Keyboard>();
+            keyboard.MakeCurrent();
             void KeyPress(params Key[] keys)=>InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));
             IEnumerator Snap(string name,int wait=6)
             {
@@ -70,6 +76,7 @@ namespace Deepwyn
             }
             // Queue real mouse events through the regular inventory and simulation.
             var mouse=InputSystem.AddDevice<Mouse>();
+            mouse.MakeCurrent();
             void MouseAt(int i,int button){
                 Vector2 delta=MineTerrain.Pixel(i)-View.center;
                 var state=new MouseState{position=new Vector2(Screen.width*.5f,Screen.height*.5f)+delta*(Screen.height/View.size.y)};
