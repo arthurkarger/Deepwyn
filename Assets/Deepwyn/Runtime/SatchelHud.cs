@@ -28,6 +28,18 @@ namespace Deepwyn
         public bool Dig {get;private set;}
         public bool Place {get;private set;}
         public bool ButtonAim {get;private set;}
+        Vector2 pressedAt,deflection;
+        public bool Guided {get;private set;}
+        public Vector2 Bearing=>deflection.sqrMagnitude>.0004f?deflection:new Vector2(world.Player.Facing,0);
+        string pickup="";
+        int collected,total;
+        float expires;
+        public void Collected(int item,int amount)
+        {
+            total=collected==item&&Time.time<expires?total+amount:amount;
+            collected=item;expires=Time.time+1.55f;
+            pickup="+"+total+" "+ItemInfo.All[item].Name;
+        }
         public Vector2 Aim=>hasAim?worldAim:world.Player.Pixel+new Vector2(27*world.Player.Facing,10);
         bool AtMine=>!world.Inside&&world.Player.Pixel.x>MineGrid.Left-64;
         public SatchelHud(Expedition owner,ValleyScene scene,Satchel items,bool touch)
@@ -36,7 +48,7 @@ namespace Deepwyn
             for(int i=0;i<100;i++)counts[i]=i.ToString();
         }
         public void Message(string msg){notice=msg;noticeTime=Time.time+2.1f;}
-        public void ResetTouches(){mineId=dragId=aimId=drag=-1;Dig=Place=hasAim=false;}
+        public void ResetTouches(){mineId=dragId=aimId=drag=-1;Dig=Place=hasAim=Guided=false;deflection=Vector2.zero;}
         void Toggle()
         {
             Open=!Open;focus=bag.Selected;split=trash=dragging=false;
@@ -62,9 +74,9 @@ namespace Deepwyn
             float h=safe.height,b=Mathf.Clamp(h*.081f,30,94);
             bar=new Rect(safe.center.x-2.5f*b,safe.y+h*.019f,b*5,b);
             pack=new Rect(safe.xMax-1.5f*b,safe.y+h*.02f,1.18f*b,1.18f*b);
-            float s=.117f*h;
-            mine=new Rect(safe.xMax-1.6f*s,safe.yMax-3.78f*s,s,s);
-            torch=new Rect(safe.xMax-2.84f*s,safe.yMax-3.78f*s,s,s);
+            float s=.133f*h;
+            mine=new Rect(safe.xMax-1.46f*s,safe.yMax-3.48f*s,s,s);
+            torch=new Rect(safe.xMax-2.64f*s,safe.yMax-3.48f*s,s,s);
             service=new Rect(safe.center.x-h*.197f,safe.yMax-h*.335f,h*.394f,h*.09f);
             unit=Mathf.Min(h*.85f/158,safe.width*.94f/244);
             origin=safe.center-new Vector2(122,79)*unit+Vector2.down*(1-fade)*h*.025f;
@@ -100,7 +112,14 @@ namespace Deepwyn
             if(world.Room==1&&service.Contains(p)){game.Service();return;}
             for(int i=0;i<5;i++)if(Quick(i).Contains(p)){Select(i);return;}
             if(!AtMine)return;
-            if(mobile&&mine.Contains(p)){mineId=id;Dig=true;ButtonAim=true;return;}
+            if(mobile&&mine.Contains(p)){
+                if(mineId>=0)return;
+                int tool=bag.Locate(Satchel.Pick);
+                if(tool<0||bag.Slots[tool].wear==0){Message("Recupere a picareta na loja");return;}
+                focus=bag.Equip(tool);
+                pressedAt=p;deflection=Vector2.zero;hasAim=false;
+                mineId=id;Dig=Guided=ButtonAim=true;return;
+            }
             if(mobile&&torch.Contains(p)){Place=true;ButtonAim=true;return;}
             if(mobile&&!AimArea(p))return;
             if(mobile&&aimId>=0)return;
@@ -113,6 +132,10 @@ namespace Deepwyn
         {
             if(id==dragId&&drag>=0){
                 last=p;dragging|=(p-start).sqrMagnitude>unit*unit*16;
+            }
+            if(id==mineId){
+                var v=p-pressedAt;
+                deflection=Vector2.ClampMagnitude(new Vector2(v.x,-v.y)*(1/safe.height),.095f);
             }
             if(id==aimId&&mobile){worldAim=ScreenToWorld(p);hasAim=true;}
         }
@@ -150,7 +173,7 @@ namespace Deepwyn
         public void Poll()
         {
             fade=Mathf.MoveTowards(fade,Open?1:0,Time.unscaledDeltaTime*8);Layout();
-            Dig=Place=ButtonAim=false;
+            Dig=Place=ButtonAim=Guided=false;
             var k=Keyboard.current;
             if(k!=null){
                 if(k.tabKey.wasPressedThisFrame||Open&&k.escapeKey.wasPressedThisFrame)Toggle();
@@ -178,6 +201,11 @@ namespace Deepwyn
                 }
             }
             ButtonAim|=mineId>=0;
+            Guided|=mineId>=0;
+            if(!mobile&&k!=null&&k.leftCtrlKey.isPressed){
+                Guided=true;
+                deflection=Aim-world.Player.Pixel-new Vector2(0,14);
+            }
             Dig|=mineId>=0||aimId>=0&&bag.Equipped.id==Satchel.Pick;
             if(Open)Dig=Place=false;
         }
@@ -223,8 +251,21 @@ namespace Deepwyn
                 for(int i=0;i<5;i++)Cell(Quick(i),i,bag.Selected==i);
                 GUI.DrawTexture(pack,slot);Icon(Inset(pack,.08f),11);
                 if(mobile&&AtMine){
-                    GUI.DrawTexture(mine,slot);Icon(Inset(mine,.1f),9);
+                    GUI.DrawTexture(mine,slot);
+                    var knob=Inset(mine,.1f);
+                    if(mineId>=0){
+                        var offset=Vector2.ClampMagnitude(deflection*safe.height,mine.width*.52f);
+                        knob=new Rect(knob.x+offset.x,knob.y-offset.y,knob.width,knob.height);
+                    }
+                    Icon(knob,9);
                     GUI.DrawTexture(torch,slot);Icon(Inset(torch,.1f),10);
+                }
+                if(Time.time<expires){
+                    float h=safe.height;
+                    var rect=new Rect(safe.center.x-h*.126f,safe.y+h*(.145f-.025f*(1-Mathf.Clamp01(expires-Time.time))),h*.252f,h*.05f);
+                    GUI.color=new Color(.06f,.04f,.08f,.82f);GUI.DrawTexture(rect,Texture2D.whiteTexture);GUI.color=Color.white;
+                    Icon(new Rect(rect.x,rect.y,rect.height,rect.height),collected);
+                    Text(new Rect(rect.x+rect.height,rect.y,rect.width-rect.height,rect.height),pickup,h*.026f,paper);
                 }
                 if(world.Room==1)Button(service,"Repor kit");
             }

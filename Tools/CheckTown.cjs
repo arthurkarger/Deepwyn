@@ -59,7 +59,7 @@ for(const [i,room] of plans.rooms.entries()){
   for(const id of ['Door','OakFloor','Post','Window',...(i?['Ironwork','Shelf','Counter','Anvil']:['Bed','Table','Hearth','Chair'])])
     assert(room.items.some(t=>t.id===id),'missing '+id);
 }
-for(const name of ['CaveFar','CaveShelf','CaveSpurs']){
+for(const name of ['CaveFar','CaveArch','CaveShelf','CaveSpurs']){
   assert.equal(sprite(name).width,960);assert.equal(sprite(name).height,512);
 }
 const road=town.objects.filter(e=>e.kind==='facade'&&!['TSilk','TLight'].includes(e.id)).sort((a,b)=>a.x-b.x);

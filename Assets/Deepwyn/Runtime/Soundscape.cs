@@ -20,7 +20,7 @@ namespace Deepwyn
             scene.Player.footfall=stone=>{
                 float x=scene.Player.Pixel.x;
                 bool wood=scene.Inside||Town.Bridge(x);
-                Play(wood?14:stone?8:x< -966&&x> -11956?15:7,Random.Range(.32f,.48f));
+                Play(wood?14:stone?(scene.Soil?7:8):x< -966&&x> -11956?15:7,Random.Range(.32f,.48f));
             };
         }
         void Play(int index,float gain)

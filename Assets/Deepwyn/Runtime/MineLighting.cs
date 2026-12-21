@@ -12,6 +12,34 @@ namespace Deepwyn
         readonly Queue<int> queue=new(1024);
         readonly MineGrid grid;
         public MineLighting(MineGrid model){grid=model;Refresh(-1);}
+        // Visibility travels through air only. Opaque faces receive a value but never
+        // pass it on. Revisit this bounded area only on a cell change or a new opening.
+        public readonly byte[] Sight=new byte[MineGrid.Size];
+        int origin=-2;
+        public int Origin=>origin;
+        public bool Visit(int cell,bool force=false)
+        {
+            if(!force&&cell==origin)return false;
+            if(origin>=0){
+                int x=origin%MineGrid.Width,y=origin/MineGrid.Width;
+                int lo=Math.Max(x-30,0),hi=Math.Min(x+30,MineGrid.Width-1);
+                for(int v=Math.Max(0,y-30);v<=Math.Min(y+30,MineGrid.Height-1);v++)
+                    Array.Clear(Sight,MineGrid.Index(lo,v),hi-lo+1);
+            }
+            origin=cell;
+            if(cell<0)return true;
+            Sight[cell]=31;queue.Enqueue(cell);
+            while(queue.Count!=0){
+                int i=queue.Dequeue();
+                if(Sight[i]<=1||grid.Solid(i))continue;
+                foreach(int step in MineGrid.Directions){
+                    int j=MineGrid.Neighbor(i,step);
+                    if(j<0||Sight[j]!=0)continue;
+                    Sight[j]=(byte)(Sight[i]-1);queue.Enqueue(j);
+                }
+            }
+            return true;
+        }
         public void Refresh(int edit)
         {
             int cx=edit%MineGrid.Width,cy=edit/MineGrid.Width;

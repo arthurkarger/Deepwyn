@@ -21,9 +21,9 @@ namespace Deepwyn
             Directory.CreateDirectory("Frames");
             var keyboard=InputSystem.AddDevice<Keyboard>();
             void KeyPress(params Key[] keys)=>InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));
-            IEnumerator Snap(string name)
+            IEnumerator Snap(string name,int wait=6)
             {
-                for(int k=0;k<6;k++)yield return null;
+                for(int k=0;k<wait;k++)yield return null;
                 yield return new WaitForEndOfFrame();
                 var shot=ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine("Frames",name+".png"),shot.EncodeToPNG());
@@ -56,14 +56,49 @@ namespace Deepwyn
                 var pos=new Vector2(p.Item2,Map.Height(p.Item2)+.6f);
                 Player.Warp(pos,false);View.ChangeRoom(false,pos);yield return Snap(p.Item1);
             }
-            var grid=new MineGrid(Resources.Load<TextAsset>("Deepwyn/Depths").text);
-            foreach(var p in new[]{("Roots",16,10),("Middle",81,39),("Deep",85,82)}){
-                int row=p.Item3;
-                while(!grid.Solid(MineGrid.Index(p.Item2,row)))row++;
-                var pos=new Vector2(MineGrid.Left+8+p.Item2*16,MineGrid.Top-row*16+.8f);
+
+            IEnumerator Visit(int col,int row)
+            {
+                var pos=new Vector2(MineGrid.Left+8+col*16,MineGrid.Top-row*16+.6f);
+                depths.PrepareFrame(pos);
                 Player.Warp(pos,false);View.ChangeRoom(false,pos);
-                yield return new WaitForSeconds(.7f);yield return Snap(p.Item1);
+                Physics2D.SyncTransforms();yield return new WaitForSeconds(.45f);
             }
+            foreach(var p in new[]{("Roots",9,10),("Middle",52,46),("Deep",27,88),
+                ("Coal",84,25),("Copper",63,25),("Iron",127,46),("Gold",80,69),("Crystal",88,69)}){
+                yield return Visit(p.Item2,p.Item3);yield return Snap(p.Item1);
+            }
+            // Queue real mouse events through the regular inventory and simulation.
+            var mouse=InputSystem.AddDevice<Mouse>();
+            void MouseAt(int i,int button){
+                Vector2 delta=MineTerrain.Pixel(i)-View.center;
+                var state=new MouseState{position=new Vector2(Screen.width*.5f,Screen.height*.5f)+delta*(Screen.height/View.size.y)};
+                if(button>=0)state=state.WithButton((MouseButton)button);
+                InputSystem.QueueStateEvent(mouse,state);
+            }
+            IEnumerator Cut(int i,string name)
+            {
+                int before=depths.Bag.Equipped.wear;
+                MouseAt(i,0);
+                for(int f=0;f<100&&before==depths.Bag.Equipped.wear;f++)yield return null;
+                MouseAt(i,-1);
+                yield return Snap(name,0);
+                yield return new WaitForSeconds(.45f);
+                if(before==depths.Bag.Equipped.wear)Debug.LogError("Missed strike "+name);
+            }
+            yield return Visit(21,14);
+            int stone=MineGrid.Index(21,14);
+            MouseAt(stone+2-MineGrid.Width,1);yield return null;MouseAt(stone+2-MineGrid.Width,-1);
+            yield return Snap("Lantern");
+            yield return Cut(stone,"Vertical");
+            yield return Snap("Crack");
+            yield return Cut(stone,"Break");
+            yield return Snap("Pickup");
+            yield return Cut(stone+1+MineGrid.Width,"Diagonal");
+            yield return Cut(stone-1,"Horizontal");
+            yield return Cut(stone-1,"Passage");
+            yield return Snap("After");
+            InputSystem.RemoveDevice(mouse);
             var start=new Vector2(-1544,Map.Height(-1544)+1);
             Player.Warp(start,false);View.ChangeRoom(false,start);Hour=.38f;RainOverride=1;
             KeyPress(Key.D,Key.LeftShift);yield return new WaitForSeconds(1.2f);

@@ -8,6 +8,9 @@ namespace Deepwyn
 {
     public sealed class Expedition
     {
+        public bool SoftFloor{
+            get{var p=player.Pixel;int i=Cell(p.x,p.y-2);return i>=0&&grid.Stone[i]==1;}
+        }
         public Satchel Bag {get;}
         public SatchelHud UI {get;}
         public float FireGain=>world.Inside?0:terrain.FireGain;
@@ -20,12 +23,13 @@ namespace Deepwyn
         readonly ExpeditionSave save;
         readonly Atmosphere fx;
         readonly AudioSource source;
+        readonly CavernAir air;
         readonly Dictionary<string,AudioClip> sounds=new();
         readonly SpriteRenderer[] flecks=new SpriteRenderer[36];
         readonly Vector2[] speed=new Vector2[36];
         readonly float[] life=new float[36];
-        readonly Sprite[] chips=MineTerrain.Frames("DDrop",11);
-        float timer,autoSave=15;
+        readonly Sprite[] chips=MineTerrain.Frames("DShards",12);
+        float timer,period,pause,autoSave=15;
         int target=-1,pose,cursor;
         bool struck,loaded,saveOK;
         readonly System.Action<int> fall;
@@ -33,20 +37,28 @@ namespace Deepwyn
         {
             world=scene;player=scene.Player;cfg=world.Settings;fx=atmosphere;
             Bag=new Satchel(cfg.maxDurability);fall=Dislodge;
-            grid=new MineGrid(Resources.Load<TextAsset>("Deepwyn/Depths").text);
-            save=new ExpeditionSave(Path.Combine(Application.persistentDataPath,"Deepwyn-3.sav"));
+            // Chunk deltas require the same base map that was present on the first visit.
+            string journal=Path.Combine(Application.persistentDataPath,"Deepwyn-3.sav");
+            bool legacy=File.Exists(journal)||File.Exists(journal+".bak");
+            grid=new MineGrid(Resources.Load<TextAsset>(legacy?"Deepwyn/Depths":"Deepwyn/Depths035").text);
+            save=new ExpeditionSave(legacy?journal:Path.Combine(Application.persistentDataPath,"Deepwyn-035.sav"));
             loaded=save.Load(grid,Bag);
             terrain=new MineTerrain(scene,grid,outside,lit,flat,point);
             items=new LooseItems(this,scene,flat);
             UI=new SatchelHud(this,scene,Bag,control.mobile);
-            source=scene.gameObject.AddComponent<AudioSource>();source.playOnAwake=false;
-            foreach(var clip in new[]{"earth","strike","metal","chime","crumble","gather","kindle","satchel","shift","snap"})
+            var events=new GameObject("Stone echoes");events.transform.SetParent(scene.transform,false);
+            source=events.AddComponent<AudioSource>();source.playOnAwake=false;
+            air=new CavernAir(this,scene,grid,outside,flat,chips,source);
+            foreach(var clip in new[]{"earth","strike","metal","chime","crumble","gather","kindle","satchel","shift","snap","seep","slip","coke","cupric","fissure","golden","tinkle"})
                 sounds[clip]=Resources.Load<AudioClip>("Deepwyn/Audio/"+clip);
             for(int j=0;j<flecks.Length;j++){
                 var s=flecks[j]=new GameObject("Splinter").AddComponent<SpriteRenderer>();
                 s.transform.SetParent(outside,false);s.sharedMaterial=flat;s.sortingOrder=22;s.enabled=false;
             }
         }
+#if DEEPWYN_VISUAL_CHECK && !UNITY_EDITOR
+        public void PrepareFrame(Vector2 pos)=>terrain.Stream(pos,world.View.size);
+#endif
         public void Restore()
         {
             if(loaded){
@@ -124,25 +136,31 @@ namespace Deepwyn
         }
         void Splinters(int id,int i)
         {
-            var pos=MineTerrain.Pixel(i);fx.Impact(pos.x,pos.y);
+            var pos=player.Lip;fx.Impact(pos.x,pos.y);
             for(int j=0;j<3+(int)cfg.quality;j++){
                 int k=cursor++%flecks.Length;
-                var f=flecks[k];f.enabled=true;f.sprite=chips[id];f.transform.position=pos/16;
-                f.transform.localScale=Vector3.one*Random.Range(.18f,.42f);
-                speed[k]=new Vector2(Random.Range(-2.2f,2.2f),Random.Range(.8f,3.4f));
+                var f=flecks[k];f.enabled=true;bool spark=id>=4&&j%3==0,dust=j%3==1;
+                f.sprite=chips[spark?(id==7?9:id==5?8:7):dust?10:id-1];f.transform.position=pos/16;
+                f.color=dust?(id==1?new Color(1,.63f,.48f):id==3?new Color(.3f,.27f,.34f):Color.white):Color.white;
+                f.transform.localScale=Vector3.one*(dust?.94f:Random.Range(.42f,.78f));
+                speed[k]=new Vector2(Random.Range(-2.2f,2.2f),Random.Range(.8f,3.4f))*(spark?1.7f:1);
                 life[k]=Random.Range(.14f,.32f);
             }
         }
         void Impact()
         {
+            var core=MineTerrain.Pixel(target);
+            var toward=player.Pixel+Vector2.up*14-core;
+            player.Lip=core+toward*(7.7f/Mathf.Max(1,Mathf.Max(Mathf.Abs(toward.x),Mathf.Abs(toward.y))));
             if(!Reach(target))return;
             int id=grid.Stone[target];
             int reward=grid.Hit(target,Bag,cfg.power,cfg.strength,fall);
             if(reward<0)return;
-            Sound(id==1?"earth":id<4?"strike":id==7?"chime":"metal");
-            world.View.Impact();Splinters(id,target);
+            Sound(id switch{1=>"earth",2=>"strike",3=>"coke",4=>"cupric",5=>"metal",6=>"golden",_=>"chime"});
+            if(reward==0&&grid.Damage[target]>1)Sound("fissure");
+            pause=reward==0?.016f:.029f;world.View.Impact();Splinters(id,target);
             if(reward!=0){
-                terrain.Changed(target,true);Drop(reward,MineTerrain.Pixel(target));Sound("crumble");
+                terrain.Changed(target,true);Drop(reward,MineTerrain.Pixel(target));Sound(id>=4?"tinkle":"crumble");
             }else terrain.Damage(target);
             if(Bag.Equipped.wear==0){Sound("snap");UI.Message("Picareta quebrada · Reponha na loja");}
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -152,6 +170,7 @@ namespace Deepwyn
         int AimCell()
         {
             var p=player.Pixel+Vector2.up*14;var v=UI.Aim;
+            if(UI.Guided&&!UI.Place)return grid.Guide(p.x,p.y-14,UI.Bearing.x,UI.Bearing.y,cfg.reach);
             int i=Cell(v.x,v.y);
             if(!UI.ButtonAim||Reach(i)&&(grid.Solid(i)||grid.Torches.ContainsKey(i)||UI.Place&&grid.Support(i)>=0))return i;
             var dir=(v-p).normalized;
@@ -170,33 +189,38 @@ namespace Deepwyn
             if(changing||UI.Open||world.Inside||player.Pixel.x<Left-64){
                 Cancel();terrain.Mark(-1,false);return;
             }
-            int aim=AimCell();
+            int aim=target>=0&&!struck?target:AimCell();
             bool close=Reach(aim);
-            terrain.Mark(aim,close&&(grid.Solid(aim)?grid.Stone[aim]!=8:grid.Support(aim)>=0));
-            if(UI.Place&&target<0)Place(aim);
+            bool placing=UI.Place||Bag.Equipped.id==Satchel.Torch;
+            terrain.Mark(aim,close&&(placing?grid.Support(aim)>=0||grid.Solid(aim):grid.CanHit(aim,Bag,cfg.strength)));
+            if(UI.Place&&target<0){Place(aim);return;}
             if(target>=0&&Bag.Equipped.id!=Satchel.Pick)Cancel();
             if(target<0&&UI.Dig&&close&&grid.CanHit(aim,Bag,cfg.strength)){
-                target=aim;timer=0;struck=false;
+                target=aim;timer=pause=0;struck=false;
+                period=cfg.swingPeriod*(grid.Stone[aim]<=2?.74f:grid.Stone[aim]<=4?.86f:1);
                 var dir=MineTerrain.Pixel(aim)-player.Pixel-Vector2.up*14;
                 player.SwingLeft=dir.x<0;
                 float angle=Mathf.Atan2(dir.y,Mathf.Abs(dir.x))*Mathf.Rad2Deg;
                 pose=angle>67?1:angle< -67?2:angle>22?3:angle< -22?4:0;
             }
             if(target<0)return;
-            timer+=Mathf.Min(dt,cfg.swingPeriod*.24f);
-            int frame=Mathf.Min(7,(int)(8*timer/cfg.swingPeriod));
+            if(pause>0){pause-=dt;return;}
+            timer+=Mathf.Min(dt,period*.24f);
+            int frame=Mathf.Min(7,(int)(8*timer/period));
             if(!struck&&frame>=4){frame=4;struck=true;Impact();}
             player.Swing=pose*8+frame;
-            if(timer>=cfg.swingPeriod)Cancel();
+            if(timer>=period)Cancel();
         }
         public void DrawWorld(float age)
         {
+            air.Tick(Time.deltaTime);
             if(!world.Inside)terrain.Tick(world.View.center,world.View.size,age,fx);
             if(!UI.Open)items.Tick(Time.deltaTime);
             for(int k=0;k<flecks.Length;k++)if(life[k]>0){
                 var f=flecks[k];life[k]-=Time.deltaTime;
                 speed[k]+=Vector2.down*Time.deltaTime*16;
                 f.transform.position+=(Vector3)(speed[k]*Time.deltaTime);f.enabled=life[k]>0;
+                var color=f.color;color.a=Mathf.Clamp01(life[k]*9);f.color=color;
             }
         }
     }

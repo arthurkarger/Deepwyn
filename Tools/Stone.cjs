@@ -13,47 +13,6 @@ function shard(p,x,y,s,id){
  p.poly([x-s,y,x+a,y-v,x+s,y-v+1,x+1,y],c[2]);
  p.line(x+a,y-v,x+Math.min(s-1,a+1),y-v,c[3]);if(s>2)p.line(x+1,y,x,y+s-2,c[2]);
 }
-let stones=new Pix(128,128);
-for(let id=1;id<=8;id++)for(let n=0;n<8;n++){
- const tile=new Pix(16,16),c=ore[id===1?1:id===8?8:2];
- tile.box(0,0,16,16,c[1]);
- for(let k=0;k<4;k++){
-  let y=k*5-1,x=ir(-2,11),s=ir(-2,2);
-  tile.poly([-1,y+2,x,y+s,x+5,y+2,17,y,17,y+5,-1,y+6],c[0]);
-  tile.poly([-1,y+3,x,y+s+1,x+4,y+3,17,y+2,17,y+5,-1,y+6],c[1]);
-  tile.line(x-5,y+s+2,x-1,y+s+1,c[2]);tile.line(x,y+s,x-2,y+5,c[0])
- }
- if(id>2&&id<8){
-  for(let [x,y,z] of [[4,5,2],[10,10,3],[5,13,1],[12,4,1]])shard(tile,x+ir(-2,1),y+ir(-1,1),z,id)
- }
- if(id===1)tile.chain([0,2,8,7,6,11,11,15],'643332');
- stones.paste(tile,n*16,(id-1)*16)
-}
-stones.save('DStone');
-const rims=new Pix(24*16,24*6);
-for(let row=0;row<6;row++)for(let mask=1;mask<16;mask++){
- let p=new Pix(24,24),earth=row>=3,c=earth?['472631','815034','bf7341','efa759']:['201b33','493e59','7a768c','b1adbe'];
- for(let a=0;a<4;a++)if(mask&(1<<a)){
-  function dot(x,y,b){for(let k=0;k<a;k++)[x,y]=[23-y,x];p.dot(x,y,b)}
-  let depth=2;
-  for(let i=3;i<21;i++){
-   depth=Math.min(4,Math.max(1,depth+ir(-1,1)));
-   if(earth&&i%7===1)depth=1;
-   for(let j=depth;j<=6;j++)dot(i,j,c[j===depth?(ir(1,7)===3?3:2):j===6?0:1]);
-   if(i%5===0)dot(i,7,c[1])
-  }
- }
- rims.paste(p,mask*24,row*24)
-}
-rims.save('DEdge');
-let cracks=new Pix(16*4,16),p=new Pix(16,16);
-[[8,7,5,6,4,3],[7,7,10,9,9,12,11,15],[10,9,12,6,14,6,15,3],[7,7,6,10,3,11,0,15]].forEach((a,i)=>{
- p.chain(a.map((v,k)=>k%2?v+1:v),'a6978c');p.chain(a,'131222');cracks.paste(p,i*16,0)
-});cracks.save('DChip');
-let marks=new Pix(18,18);
-for(let x of [0,17])for(let y of [0,17]){
- marks.line(x,y,x===0?4:13,y,'ffdf7e');marks.line(x,y,x,y===0?4:13,'ffdf7e')
-}marks.save('DMark');
 let drop=new Pix(11*12,12),icons=new Pix(24*14,24);
 function pickaxe(p,x,y){
  p.line(x+4,y+19,x+17,y+6,ink,4);p.line(x+4,y+19,x+17,y+6,'915034',2);p.line(x+4,y+18,x+16,y+6,'f2a85b');
@@ -121,3 +80,4 @@ for(let n=0;n<6;n++){
  relief.paste(p,n*48,0)
 }
 relief.save('DRelief');
+require('./Seams.cjs');

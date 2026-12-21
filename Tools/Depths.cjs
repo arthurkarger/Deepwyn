@@ -55,3 +55,35 @@ map.box(0,0,w,1,[8,0,0]);map.box(0,h-1,w,1,[8,0,0]);map.box(w-1,0,1,h,[8,0,0]);
 map.box(0,0,1,h,[8,0,0]);map.box(0,4,1,6,[0,0,0]);
 let rows=Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>map.im.data[(y*w+x)*4]).join(''));
 fs.writeFileSync(dir+'Depths.txt',rows.join('\n')+'\n');
+// Extra passages for fresh expeditions only. Existing journals keep the original survey.
+const cuts=new Pix(w,h),chalk='ffffff';
+for(const line of [
+ [30,15,32,21,35,24,33,30],[48,18,53,25,57,27,54,33],
+ [72,20,69,24,70,29,67,35],[84,35,87,42,84,50,87,53,86,58],
+ [117,37,114,43,107,48,108,53,114,56],[37,60,34,66,36,69,36,76],
+ [70,64,68,70,70,73,68,80],[133,68,131,73,126,79,125,82],
+ [27,55,36,53,46,49,52,43],[138,16,141,22,140,31]
+])cuts.chain(line,chalk,3);
+for(const profile of [
+ [49,29,50,26,55,23,58,22,64,26,62,29,57,31,51,33],
+ [2,20,5,17,11,19,12,22,9,23,3,22],
+ [82,39,85,37,93,42,89,50,86,50,81,45],
+ [46,61,50,58,57,60,62,65,58,68,53,67,49,65],
+ [101,46,107,43,113,46,111,52,104,53],
+ [115,76,119,73,128,74,131,79,126,84,119,82]
+])cuts.poly(profile,chalk);
+for(let i=0;i<w*h;i++)if(cuts.im.data[i*4]&&map.im.data[i*4]===2)map.im.data[i*4]=0;
+// Split the wide halls with stone arches, broken piers and small shelves.
+for(const profile of [
+ [56,5,66,3,64,9,61,13,59,16,58,11],[72,10,77,11,73,18,69,21,68,19,71,16],
+ [77,26,77,34,80,36,81,39,84,36,87,28],[65,48,66,42,71,40,76,41,75,46],
+ [25,31,29,31,32,32,29,34,26,34],[24,54,26,51,28,51,32,58,33,62,28,63],
+ [122,60,125,56,126,62,131,65,137,66,130,69,125,66],
+ [80,71,81,79,84,82,88,80,89,76],[93,91,94,83,97,84,98,89],
+ [135,42,133,35,134,34,136,40,139,45],[137,82,144,81,147,83,144,84,139,84]
+]){
+ let piers=new Pix(w,h);piers.poly(profile,chalk);
+ for(let i=0;i<w*h;i++)if(piers.im.data[i*4]&&!map.im.data[i*4])map.im.data[i*4]=2
+}
+rows=Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>map.im.data[(y*w+x)*4]).join(''));
+fs.writeFileSync(dir+'Depths035.txt',rows.join('\n')+'\n');

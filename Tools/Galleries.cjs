@@ -1,89 +1,138 @@
-// Layered shale. Native sizes only. Each value group has one shadow plane,
-// a fracture colour and a narrow shelf of reflected light.
+// Profile drawings for the buried river. Contours wrap at 960 px. Different
+// scroll rates and offsets separate the rift, arches, gallery and outcrops.
 const {Pix}=require('./Pixels.cjs');
-const w=960,h=512;
-let seed=5021;
-function span(lo,hi){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return lo+(seed>>>12)%(hi-lo+1)}
-function mass(p,x,y,r,len,c,up=false){
- const s=up?-1:1;
- let a=x-r,b=x+r,top=x+span(-Math.floor(r*.5),Math.floor(r*.4));
- let z=y+s*len,m=y+s*Math.floor(len*.54),t=top+Math.round(r*.43);
- p.poly([a,y,b,y,b-3,m,t,z-s*11,top,z,top-r*.31,z-s*3,a+4,m],c[0]);
- p.poly([a,y,a+3,m,top-r*.31,z-s*3,top,z,top+3,z-s*13,x-2,m,x+6,m-s*4,x+4,y],c[1]);
- p.poly([a+3,m,top-r*.31,z-s*3,top,z,top-2,z-s*13,x-r*.28,m-s*4],c[2]);
- p.chain([a+4,m,top-r*.31,z-s*3,top,z],c[3]);
- for(let k=1;k<=4;k++){
-  let j=y+s*Math.round(len*k*.155),u=a+span(4,Math.max(4,r-6)),v=x+span(3,r-2);
-  p.chain([u,j,u+5,j-3,v-4,j-4,v,j-2],c[0],2);
-  p.line(u+4,j-4,v-5,j-5,c[2]);if(k%2===1)p.line(u,j,u-4,j+6,c[0])
+const W=960,H=512;
+let seed=1053;
+function choose(a,b){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return a+(seed>>>12)%(b-a+1)}
+const air=['293347','334558','3a5562','436772','527c7e','71948a'];
+const mist=['273448','2b4051','334e5f','425f67','577379'];
+const arch=['1c273c','213348','2a4053','364e5b','485965'];
+const slate=['171b31','1d2539','263346','334453','485b61'];
+const lip=['121528','191d31','25283c','35364a','515468'];
+const far=new Pix(W,H),pass=new Pix(W,H),mid=new Pix(W,H),front=new Pix(W,H);
+// Restrained terraces of colour, uninterrupted by fine noise.
+far.box(0,0,W,H,air[0]);
+for(let j=1;j<5;j++)for(let x=0;x<W;x+=2){
+ let edge=Math.round(Math.sin(x*Math.PI/240)*19+Math.sin(x*Math.PI/80+j)*3);
+ far.box(x,22+40*j+edge,2,468-77*j-edge,air[j])
+}
+function spit(p,x,y,h,r,c,up=1){
+ let z=y+up*h,t=x+choose(-3,3),q=Math.floor(r*.53);
+ p.poly([x-r,y,x+r,y,t+q,y+up*~~(h*.52),t+1,z,t-1,z,t-q-1,y+up*~~(h*.45)],c[0]);
+ p.poly([x-r+1,y,x+1,y,t,z,t-q,y+up*~~(h*.36)],c[1]);
+ p.line(x-r+1,y,t-q,y+up*~~(h*.42),c[2])
+}
+function stone(p,x,y,r,h,c){
+ let z=y+h,a=x-r,b=x+r,s=choose(2,7);
+ p.poly([a,y+3,a+s,y,b-6,y-3,b,y,b-4,z-5,x+6,z,a+6,z-1,a,z-7],c[0]);
+ p.poly([a+2,y+3,a+s,y,b-8,y-2,x+4,y+h*.34,x-5,z-4,a+5,z-3],c[1]);
+ p.chain([a+2,y+3,a+s,y,x+2,y-1,b-7,y-2],c[2],3);
+ p.line(a+s,y-1,x-1,y-2,c[3]);
+ if(r>15)p.chain([x-4,y-1,x-6,y+5,x,y+10,x-2,z-4],c[0])
+}
+function buttress(p,x,r,bend,c){
+ let left=[],right=[],inner=[],shine=[];
+ for(let i=0;i<=24;i++){
+  let y=Math.floor(i*H/24),m=x+bend*Math.sin(i*Math.PI/24);
+  let w=r*(.53+Math.pow(Math.abs(i/12-1),4)*1.6)+choose(-3,4)+Math.sin(i*.79)*3;
+  let a=Math.floor(m-w),b=Math.floor(m+w*.85);
+  left.push(a,y,a+choose(-3,3),y+6);right.unshift(b,y+6,b-3,y);
+  inner.unshift(a+w*.51,y+6,a+w*.6,y);shine.unshift(a+3,y+6,a+8,y)
+ }
+ p.poly([...left,...right],c[0]);p.poly([...left,...inner],c[1]);p.poly([...left,...shine],c[2]);
+ for(let j of [2,5,6,12,17,20,21,22]){
+  let a=left[4*j],y=left[4*j+1],z=choose(5,18);
+  p.chain([a-2,y+3,a+5,y,a+z,y-2,a+z+7,y-1],c[0],3);
+  p.line(a-3,y,a+z,y-3,c[2]);
+  p.line(a+z,y-3,a+z+3,y+4,c[0])
  }
 }
-function tooth(p,x,y,r,l,c,up=false){
- const end=x+span(-4,4),v=y+(up?-l:l);
- p.poly([x-r,y,x+r,y,end+3,(y+v)/2,end,v,end-1,v,end-6,(y+v)/2],c[0]);
- p.poly([x-r,y,x-1,y,end,v,end-5,(y+v)/2],c[1]);
- p.line(x-r,y,end-4,(y+v)/2,c[2])
-}
-function root(p,x,y,h){
- let u=x;for(let i=0;i<h;i+=8){
-  let v=u+span(-6,6),s=i<17?4:i<h*.7?2:1;
-  p.line(u,y+i,v,y+i+8,'211e27',s+1);p.line(u-1,y+i,v-1,y+i+8,'5f4334',s);
-  if(span(1,4)===2)p.chain([u,y+i,u+6,y+i+6,u+3,y+i+13,u+9,y+i+19],'513931');
-  u=v
+function bank(p,y,n,c,dir){
+ const pts=[];
+ for(let x=0;x<W;x+=10){
+  let z=y+dir*(Math.sin(x*Math.PI/160)*n+Math.sin(x*Math.PI/48)*n*.31+choose(-4,5));
+  pts.push(x,Math.round(z));
+ }
+ pts.push(W,pts[1]);
+ p.poly([0,dir===1?0:H,...pts,W,dir===1?0:H],c[0]);
+ for(let j=0;j<pts.length-2;j+=2){
+  let x=pts[j],v=pts[j+1],t=choose(8,44);
+  spit(p,x,v-10*dir,t,choose(6,16),c,dir);
+  if(j%6===0)spit(p,x+3,v-20*dir,choose(31,95),choose(9,23),c,dir)
  }
 }
-let far=new Pix(w,h),mid=new Pix(w,h),near=new Pix(w,h);
-let back=['38455b','3f5265','4b6070','516979'],med=['282d42','30394f','3a495d','4c586c'],front=['191c32','242941','303851','445570'];
-far.box(0,0,w,h,'5c7781');
-for(let x=-50;x<1100;x+=span(54,125)){
- mass(far,x,0,span(27,71),span(120,360),back);
- mass(far,x+24,h,span(36,90),span(95,268),back,true)
+for(let x of [62,170,332,474,533,711,775,917])buttress(far,x,choose(14,35),choose(-33,22),mist);
+bank(far,106,59,mist,1);bank(far,391,40,mist,-1);
+for(let x of [209,386,581,834]){
+ let y=choose(105,194);
+ far.poly([x,y,x+10,y,x-35,350,x-72,350],'507582');
+ far.poly([x+16,y,x+18,y,x-26,350,x-36,350],'527682')
 }
-for(let [x,r,bend] of [[12,50,24],[176,19,-25],[294,59,26],[528,31,-19],[685,22,5],[843,79,14],[957,48,7]]){
- let c=x+bend;
- mid.poly([x-r-32,0,x+r+34,0,x+r,85,c+r*.5,192,c+r*.65,340,x+r+16,465,x+r+43,h,x-r-18,h,x-r,388,c-r*.8,292,c-r*.73,193,x-r,98],med[0]);
- mid.poly([x-r,0,x-r*.3,0,c,149,c-3,214,c+4,238,x-8,370,x+3,h,x-r,h,x-r,388,c-r*.8,292,c-r*.73,193,x-r,98],med[1]);
- mid.chain([x-r,90,c-r*.73,190,c-r*.8,268,c-r*.85,300,x-r,385],med[2],4);
- for(let k=0;k<5;k++){
-  let y=span(115,405),z=(x+c)/2;
-  mid.chain([z-r*.6,y,z+4,y-4,z+9,y-3,z+r*.66,y-9],med[0],3);
-  mid.line(z-r*.6,y-2,z+2,y-6,med[2]);
+for(let [x,w,b] of [[92,36,-20],[302,18,26],[536,54,-46],[780,26,18],[897,16,-22]])buttress(pass,x,w,b,arch);
+bank(pass,68,44,arch,1);bank(pass,442,30,arch,-1);
+for(let [x,r,b] of [[160,46,21],[420,28,-12],[725,57,-9]]){
+ buttress(mid,x,r,b,slate);
+ for(let j=0;j<5;j++)stone(mid,x+choose(-r,r),choose(90,415),choose(18,31),choose(12,25),slate)
+}
+for(let [x,y,r] of [[117,192,86],[231,372,78],[417,127,48],[493,314,104],[738,207,65],[783,387,87]]){
+ let end=x<350?178:x<640?415:720;
+ mid.poly([x-r,y,x+r,y-8,end+9,y+47,end-4,y+69,end-14,y+38],slate[0]);
+ for(let a=-r+12;a<r;a+=23){
+  stone(mid,x+a,y-5,choose(10,24),choose(14,34),slate);
+  if(a%3)spit(mid,x+a,y,choose(17,62),choose(5,9),slate,-1)
  }
 }
-for(let x=0;x<w;x+=span(34,80)){
- let n=span(15,41);
- mass(mid,x,0,n,span(50,126),med);mass(mid,x+7,h,n,span(52,145),med,true);
- tooth(mid,x+span(-32,32),53,12,span(45,111),med)
-}
-for(let [x,y,wid] of [[25,190,50],[305,405,101],[520,130,48],[740,351,65],[901,215,57]]){
- near.poly([x-wid,y,x-23,y-8,x+wid,y-17,x+wid-29,y+10,x+24,y+17,x+20,y+50,x-9,y+83,x-17,y+18],front[0]);
- near.chain([x-wid+5,y-1,x-26,y-9,x+24,y-11,x+wid,y-18],front[2],4);
- near.line(x-19,y-12,x+15,y-13,front[3]);
- for(let a=-18;a<19;a+=9)tooth(near,x+a,y+9,6,span(30,94),front);
- for(let a=-29;a<=21;a+=12)tooth(near,x+a,y-9,7,span(10,51),front,true);
-}
-for(let x=-12;x<1020;x+=span(36,121)){
- for(let n=0;n<4;n++){
-  tooth(near,x+n*10,0,span(5,12),span(40,174),front);
-  tooth(near,x+n*16,h,span(6,13),span(20,130),front,true)
+bank(mid,38,19,slate,1);bank(mid,480,20,slate,-1);
+for(let [x,y,s] of [[39,398,-1],[286,143,1],[460,430,-1],[651,112,1],[832,390,-1]]){
+ let anchor=s>0?0:H;
+ front.poly([x-68,anchor,x-38,y-s*17,x-20,y,x+21,y,x+34,y-s*7,x+54,anchor],lip[0]);
+ for(let j=1;j<6;j++)stone(front,x+choose(-12,10),y+(anchor-y)*j/6,choose(13,34),choose(16,33),lip);
+ for(let i=-3;i<4;i++){
+  let a=x+i*9;
+  spit(front,a,y,choose(26,91)-Math.abs(i)*7,choose(5,14),lip,s);
+  stone(front,a,y-6,choose(8,21),choose(9,19),lip)
  }
 }
-far.save('CaveFar');mid.save('CaveShelf');near.save('CaveSpurs');
-// The mouth has a fixed outline. Its recess overlaps the scrolling layers.
-let backwall=new Pix(720,344),frame=new Pix(780,310);
-for(let y=0;y<344;y++){
- let x=Math.max(0,Math.floor(76-y*.4+Math.sin(y*.091)*6));
- backwall.box(x,y,720-x,1,'241f2a')
+function roots(p,x,y,h){
+ for(let j=0;j<4;j++){
+  let u=x+choose(-19,19),a=y,b=y+choose(19,h);
+  for(;a<b;a+=7){
+   let t=u+choose(-5,5);p.line(u,a,t,a+7,'151724',3);
+   p.line(u,a,t,a+7,a>y+23?'594032':'735139');
+   if(j%2)p.chain([t,a+7,t-5,a+9,t-6,a+16],'483336');
+   u=t
+  }
+ }
 }
-for(let [left,top,x,y,r,len] of [[103,0,94,0,26,198],[156,0,168,0,57,126],[160,0,185,0,23,154],[64,1,53,342,49,135],[165,1,121,345,57,166]]){
- mass(backwall,x,y,r,len,['362d38','49373b','655042','8a6950'],!!top)
+far.save('CaveFar');pass.save('CaveArch');mid.save('CaveShelf');front.save('CaveSpurs');
+// Eroded cap of the old grotto. A stepped rib overlaps the parallax origin.
+const mouth=new Pix(720,344),vault=new Pix(780,310);
+mouth.poly([73,0,720,0,720,344,0,344,0,197,40,122,41,91,63,42],slate[0]);
+for(let i=0;i<13;i++)stone(mouth,choose(75,126),i*29,choose(27,56),choose(19,52),slate);
+vault.poly([0,189,15,146,38,128,60,75,94,61,122,12,157,0,780,0,780,50,525,21,220,65,109,103,57,165],lip[0]);
+for(let x=10;x<772;x+=19){
+ let y=x<143?187-x*1.14:53+Math.cos(x*.026)*21+Math.sin(x*.051)*12;
+ stone(vault,x,y-13,choose(19,34),choose(20,37),slate);
+ if(x>90)spit(vault,x,y,choose(25,76),choose(6,15),lip);
+ if(x<196)for(let a=-8;a<11;a+=3){
+  let t=y-14+choose(-1,2);vault.box(x+a,t,6,4,'536039');vault.box(x+a,t-1,4,1,'948445');
+  vault.line(x+a,t,x+a-2,t+choose(5,16),'485533')
+ }
+ if(x>84&&x<460&&x%3===0)roots(vault,x,y+2,108)
 }
-for(let x=127;x<780;x+=span(38,75))mass(frame,x,0,span(24,52),span(64,126),front);
-for(let x=126;x<780;x+=span(13,27))tooth(frame,x,39,span(6,14),span(33,139),front);
-for(let x=100;x<555;x+=span(14,43))root(frame,x,75,span(61,112));
-for(let x=54;x<780;x+=span(42,99))mass(frame,x,310,span(18,39),span(30,83),front,true);
-for(let [x,y] of [[131,115],[220,73],[353,81],[499,121]])for(let j=0;j<8;j++){
- let u=x+span(-18,12),z=y+span(-3,4);
- frame.box(u,z,span(2,7),2,'52593b');frame.box(u+2,z+2,2,span(3,9),'343e33')
+vault.poly([116,36,212,14,211,123,173,154,184,197,178,243,219,305,123,310,147,223,122,181,135,114],slate[0]);
+for(let j=0;j<14;j++){
+ let x=148+Math.round(Math.sin(j*.67)*12);
+ stone(vault,x,j*22,choose(18,29),35,slate)
 }
-backwall.save('Chasm');frame.save('Vault');
+roots(vault,156,94,118);roots(vault,201,70,122);
+for(let x=83;x<780;x+=28){stone(vault,x,choose(271,298),choose(22,42),49,lip);if(x%4===3)spit(vault,x,281,choose(18,65),12,slate,-1)}
+mouth.save('Chasm');vault.save('Vault');
+// Scattered skylight at the cave mouth, drawn in narrow, stepped planes.
+let rays=new Pix(238,215);
+for(let [a,w,c] of [[135,21,'ffdd9840'],[165,6,'fbdda929'],[177,37,'ffce8627'],[227,8,'ffd48e26']])
+ for(let y=0;y<206;y++){
+  let x=Math.round(a-y*.549);
+  rays.box(x,y,w+Math.floor(y/21),1,c.slice(0,6)+[c.slice(6),'19','10','09','04'][~~(y/43)])
+ }
+rays.save("CaveSun");

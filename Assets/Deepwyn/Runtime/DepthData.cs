@@ -135,14 +135,55 @@ namespace Deepwyn
             if(i<0||i>=Size)return false;
             float dx=X(i)-ox,dy=Y(i)-oy;
             if(dx*dx+dy*dy>range*range)return false;
-            int n=(int)Math.Ceiling(Math.Max(Math.Abs(dx),Math.Abs(dy))/2);
-            for(int s=1;s<n;s++){
-                float px=ox+dx*s/n,py=oy+dy*s/n;
-                if((px-Left)%16==0&&(Top-py)%16==0)continue;
-                int j=Cell(px,py);
+            // Traverse exact cell crossings. A sealed diagonal never admits a tool.
+            int x=(int)Math.Floor((ox-Left)/16),y=(int)Math.Floor((Top-oy)/16);
+            int sx=Math.Sign(dx),sy=-Math.Sign(dy);
+            float tx=sx==0?float.PositiveInfinity:(Left+(x+(sx>0?1:0))*16-ox)/dx;
+            float ty=sy==0?float.PositiveInfinity:(Top-(y+(sy>0?1:0))*16-oy)/dy;
+            while(tx<1||ty<1){
+                if(Math.Abs(tx-ty)<.00001f){
+                    if(Solid(Index(x+sx,y))&&Solid(Index(x,y+sy)))return false;
+                    x+=sx;y+=sy;tx+=16/Math.Abs(dx);ty+=16/Math.Abs(dy);
+                }else if(tx<ty){x+=sx;tx+=16/Math.Abs(dx);}
+                else{y+=sy;ty+=16/Math.Abs(dy);}
+                int j=Index(x,y);
                 if(j!=i&&Solid(j))return false;
             }
             return true;
+        }
+        // Sweep a two-cell passage along a ray. Only the first visible face can score.
+        // A horizontal stroke must clear both boots and head before the next column.
+        public int Guide(float x,float feet,float vx,float vy,float range)
+        {
+            float length=(float)Math.Sqrt(vx*vx+vy*vy);
+            if(length<.001f)return -1;
+            vx/=length;vy/=length;
+            int origin=Cell(x,feet+14);
+            int cx=(int)Math.Floor((x-Left)/16),cy=(int)Math.Floor((Top-feet-14)/16);
+            int r=(int)Math.Ceiling(range/16);
+            float best=float.MaxValue;
+            int aim=-1;
+            for(int row=cy-r;row<=cy+r;row++)for(int col=cx-r;col<=cx+r;col++){
+                int i=Index(col,row);
+                if(i==origin||!Solid(i)||Stone[i]==8)continue;
+                float dx=X(i)-x,dy=Y(i)-feet-14;
+                float along=dx*vx+dy*vy,across=Math.Abs(dx*vy-dy*vx);
+                if(along<3)continue;
+                float cost;
+                if(Math.Abs(vy)<.34f){
+                    if(dy< -14||dy>17)continue;
+                    cost=Math.Abs(dx)*4+across;
+                }else if(Math.Abs(vx)<.34f){
+                    if(Math.Abs(dx)>12.5f)continue;
+                    cost=Math.Abs(dy)*3+Math.Abs(dx);
+                }else{
+                    if(across>17)continue;
+                    cost=along+across*1.23f;
+                }
+                if(Damage[i]!=0)cost-=6;
+                if(cost<best&&Reach(x,feet+14,i,range)){best=cost;aim=i;}
+            }
+            return aim;
         }
         public int Support(int i)
         {

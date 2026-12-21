@@ -18,6 +18,7 @@ namespace Deepwyn
         readonly List<Drop> active=new();
         readonly ObjectPool<Drop> pool;
         readonly Sprite[] art=MineTerrain.Frames("DDrop",11);
+        readonly PhysicsMaterial2D bounce=new("Shards"){friction=.58f,bounciness=.28f};
         readonly ValleyScene world;
         readonly Expedition owner;
         readonly Material flat;
@@ -36,7 +37,7 @@ namespace Deepwyn
             var go=new GameObject("Drop"){layer=9};go.transform.SetParent(root);
             var d=new Drop{body=go.AddComponent<Rigidbody2D>(),hit=go.AddComponent<CircleCollider2D>()};
             d.body.collisionDetectionMode=CollisionDetectionMode2D.Continuous;
-            d.body.freezeRotation=true;d.body.gravityScale=1.95f;d.hit.radius=.237f;
+            d.body.freezeRotation=true;d.body.gravityScale=1.95f;d.hit.radius=.237f;d.hit.sharedMaterial=bounce;
             d.sprite=new GameObject("Sprite").AddComponent<SpriteRenderer>();d.sprite.transform.SetParent(go.transform,false);
             d.sprite.sortingOrder=17;d.sprite.sharedMaterial=flat;
             return d;
@@ -80,7 +81,7 @@ namespace Deepwyn
                 if(dist<41*41&&!d.discarded&&d.cooldown<=0){
                     if(dist<=14*14){
                         int left=owner.Bag.Add(d.item.id,d.item.count);
-                        if(left<d.item.count)owner.Sound("gather");
+                        if(left<d.item.count){owner.Sound("gather");owner.UI.Collected(d.item.id,d.item.count-left);}
                         if(left==0){
                             pool.Release(d);active[j]=active[active.Count-1];active.RemoveAt(active.Count-1);continue;
                         }
@@ -91,6 +92,6 @@ namespace Deepwyn
                 d.sprite.transform.localPosition=Vector3.up*(Mathf.Round(Mathf.Sin(Time.time*3+j)*1.25f)+2)/16;
             }
         }
-        public void Dispose()=>pool.Dispose();
+        public void Dispose(){pool.Dispose();Object.Destroy(bounce);}
     }
 }

@@ -24,6 +24,10 @@ namespace Deepwyn.Editor
                 Check(bag.Count(id)==1&&!grid.Solid(i)&&grid.Hit(i,bag,1,4,null)==-1,"duplicate ore");
             }
             int center=Index(24,40);
+            grid.Stone[center]=0;
+            grid.Stone[center+1]=grid.Stone[center+Width]=2;
+            Check(!grid.Reach(X(center),Y(center),center+Width+1,48),"sealed diagonal");
+            for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)grid.Stone[center+y*Width+x]=0;
             for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
                 if(x==0&&y==0)continue;
                 int i=center+y*Width+x;
@@ -31,6 +35,16 @@ namespace Deepwyn.Editor
                 Check(grid.Reach(X(center),Y(center),i,48)&&!grid.Reach(X(center),Y(center),i,8),"reach");
                 Check(grid.Hit(i,bag,2,4,null)==2&&!grid.Solid(i),"direction");
             }
+            float feet=Y(center)-8;
+            grid.Stone[center+1]=grid.Stone[center+1-Width]=2;
+            grid.Stone[center+Width]=2;
+            int t=grid.Guide(X(center),feet,1,0,48);
+            Check(t==center+1,"first row");
+            grid.Hit(t,bag,2,4,null);
+            Check(grid.Guide(X(center),feet,1,0,48)==center+1-Width,"head clearance");
+            Check(grid.Guide(X(center),feet,0,-1,48)==center+Width,"dig down");
+            grid.Stone[center-Width]=2;
+            Check(grid.Guide(X(center),feet,0,1,48)==center-Width,"dig up");
             int a=Index(31,45);grid.Stone[a]=0;grid.Stone[a+Width]=2;
             Check(grid.SetTorch(a,bag)&&!grid.SetTorch(a,bag)&&bag.Count(10)==29,"double placement");
             Check(grid.Torches.Remove(a)&&bag.Add(10,1)==0&&grid.SetTorch(a,bag),"recover");

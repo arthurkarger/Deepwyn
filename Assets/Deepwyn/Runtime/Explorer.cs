@@ -16,6 +16,8 @@ namespace Deepwyn
         public int Swing=-1;
         public bool SwingLeft;
         Sprite[] swings;
+        Strike contact;
+        public Vector2 Lip;
         bool indoors;
         Sprite[][] frames,trim;
         Valley.Cycle[] clips;
@@ -53,6 +55,7 @@ namespace Deepwyn
             }
             view=new GameObject("Pose").AddComponent<SpriteRenderer>();
             view.transform.SetParent(transform,false); view.sharedMaterial=material; view.sortingOrder=18;
+            contact=new Strike(view.transform,material);
             embroidery=new GameObject("Seams").AddComponent<SpriteRenderer>();
             embroidery.transform.SetParent(view.transform,false);embroidery.sharedMaterial=material;embroidery.sortingOrder=19;
             shadow=new GameObject("Contact").AddComponent<SpriteRenderer>();
@@ -104,6 +107,8 @@ namespace Deepwyn
             shadow.transform.position=new Vector3(Mathf.Round(pos.x),Mathf.Round(indoors?0:route.Height(pos.x))-3,0)/P;
             shadow.enabled=pos.x<MineGrid.Left;
             embroidery.enabled=Swing<0;
+            if(Swing>=0&&Swing%8==4)contact.Paint(Swing/8,SwingLeft,Lip-pos);
+            else contact.Hide();
             if(Swing>=0){view.sprite=swings[Swing];view.flipX=SwingLeft;face=SwingLeft?-1:1;lastX=pos.x;return;}
             if(Mathf.Abs(input.axis)>.2f&&input.axis*face<0){face=-face;turnTime=.135f;}
             landTime-=dt;turnTime-=dt;
@@ -123,6 +128,6 @@ namespace Deepwyn
             lastX=pos.x;
             view.sprite=frames[mode][frame];embroidery.sprite=trim[mode][frame];view.flipX=embroidery.flipX=face<0;
         }
-        void OnDestroy(){if(capsule)Destroy(capsule.sharedMaterial);if(shadow)Destroy(shadow.gameObject);}
+        void OnDestroy(){contact?.Dispose();if(capsule)Destroy(capsule.sharedMaterial);if(shadow)Destroy(shadow.gameObject);}
     }
 }

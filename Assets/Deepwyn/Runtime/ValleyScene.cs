@@ -18,6 +18,7 @@ namespace Deepwyn
         public Valley Map {get;private set;}
         public float Rain {get;private set;}
         public float Light {get;private set;}
+        public bool Soil=>depths!=null&&depths.SoftFloor;
         public float Cave {get;private set;}
         public float Wind {get;private set;}
         public float Hour {get;set;}

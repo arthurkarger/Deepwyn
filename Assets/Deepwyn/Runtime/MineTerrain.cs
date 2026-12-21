@@ -21,13 +21,14 @@ namespace Deepwyn
         readonly MineGrid grid;
         readonly MineLighting light;
         readonly Material lit,flat;
-        readonly Tile[] blocks,edges,cracks,relief;
+        readonly Tile[] blocks,edges,veins,cracks,relief;
+        readonly Sprite[] outlines=Frames("DMark",16);
         readonly Transform root;
         readonly Color32[] pixels=new Color32[18*18];
         class SectorView
         {
             public GameObject go;
-            public Tilemap stone,edge,damage,details;
+            public Tilemap stone,face,earth,ore,damage,details;
             public TilemapCollider2D collider;
             public Texture2D shade;
             public Sprite mask;
@@ -43,9 +44,11 @@ namespace Deepwyn
         readonly float[] cost=new float[6];
         readonly SpriteRenderer marker;
         readonly Sprite curtain;
+        readonly SpriteRenderer[] fog=new SpriteRenderer[3];
+        readonly SpriteRenderer rays;
         readonly ValleyScene world;
-        readonly SpriteRenderer[] strata=new SpriteRenderer[27];
-        static readonly string[] Profiles={"CaveFar","CaveShelf","CaveSpurs"};
+        readonly SpriteRenderer[] strata=new SpriteRenderer[36];
+        static readonly string[] Profiles={"CaveFar","CaveArch","CaveShelf","CaveSpurs"};
         public float FireGain {get;private set;}
         static Tile[] Tiles(string name,int n,bool solid=false)
         {
@@ -73,7 +76,7 @@ namespace Deepwyn
             var deep=SpriteAt("Lower wall", -42,curtain,flat);
             deep.transform.position=new Vector3(Left/16f,-66,0);
             deep.transform.localScale=new Vector3(70,112,1);deep.color=backing.color;
-            blocks=Tiles("DStone",64,true);edges=Tiles("DEdge",96);cracks=Tiles("DChip",4);relief=Tiles("DRelief",6);
+            blocks=Tiles("DStone",256,true);edges=Tiles("DEdge",256);veins=Tiles("DVeins",100);cracks=Tiles("DChip",4);relief=Tiles("DRelief",6);
             for(int i=0;i<Size;i++)if(grid.Stone[i]==7)crystals.Add(i);
             for(int i=0;i<lamps.Length;i++){
                 var l=lamps[i]=Object.Instantiate(source,root);l.enabled=false;
@@ -81,22 +84,29 @@ namespace Deepwyn
                 var halo=halos[i]=SpriteAt("Glow",13,Resources.Load<Sprite>(Art+"Halo"),flat);
                 halo.enabled=false;
             }
-            marker=SpriteAt("Aim",24,Resources.Load<Sprite>(Art+"DMark"),flat);marker.enabled=false;
-            for(int k=0;k<3;k++){
+            marker=SpriteAt("Aim",24,outlines[0],flat);marker.enabled=false;
+            for(int k=0;k<Profiles.Length;k++){
                 var sprite=Resources.Load<Sprite>(Art+Profiles[k]);
                 for(int j=k*9;j<(k+1)*9;j++){
                     strata[j]=SpriteAt(Profiles[k],-35+k*4,sprite,flat);
                     strata[j].enabled=false;
                 }
             }
+            rays=SpriteAt("Shaft",-19,Resources.Load<Sprite>(Art+"CaveSun"),flat);
+            rays.transform.position=new Vector3(1610,-27,0)/16;
+            for(int i=0;i<fog.Length;i++)
+                fog[i]=SpriteAt("Rock mist",-26+i*4,Resources.Load<Sprite>(Art+"Mist"),flat);
             foreach(var t in grid.Torches)Fire(t.Key);
         }
         public void Mark(int i,bool reachable)
         {
             marker.enabled=i>=0;
             if(i<0)return;
-            marker.transform.position=Pixel(i)/16-Vector2.up*9/16;
-            marker.color=reachable?new Color(1,1,1,.92f):new Color(1,.35f,.27f,.65f);
+            int mask=Exposure(i);
+            marker.sprite=outlines[mask];
+            marker.transform.position=Pixel(i)/16;
+            float a=.84f+.15f*Mathf.Sin(Time.time*6);
+            marker.color=reachable?new Color(1,1,1,a):new Color(1,.31f,.3f,a*.78f);
         }
         public void Fire(int i)
         {
@@ -134,14 +144,41 @@ namespace Deepwyn
             var v=chunks[s]=new SectorView{go=new GameObject("Gallery "+s)};
             Transform tr=v.go.transform;tr.SetParent(root,false);
             tr.position=new Vector3(X(first)-8,Y(first)+8,0)/16;v.go.AddComponent<Grid>();
-            v.stone=Layer(tr,"Veins",8,lit);v.edge=Layer(tr,"Outcrops",9,lit);
+            v.stone=Layer(tr,"Collision",8,lit);
+            v.stone.GetComponent<TilemapRenderer>().enabled=false;
+            v.face=Layer(tr,"Slate",7,lit);v.earth=Layer(tr,"Clay",8,lit);
+            v.face.tileAnchor=v.earth.tileAnchor=new Vector3(0,1,0);
+            v.ore=Layer(tr,"Veins",9,lit);
             v.damage=Layer(tr,"Fractures",10,flat);v.details=Layer(tr,"Roots and spires",-2,lit);
             for(int y=0;y<16;y++)for(int x=0;x<16;x++)Paint(first+y*Width+x);
+            // The terminal vertices belong to no subsequent sector.
+            if(first%Width==Width-16)for(int y=0;y<16;y++)Vertex(v,Width,first/Width+y);
+            if(first/Width==Height-16)for(int x=0;x<16;x++)Vertex(v,first%Width+x,Height);
+            if(first==Size-15*Width-16)Vertex(v,Width,Height);
             v.collider=Collision(v.stone);
             v.shade=new Texture2D(18,18,TextureFormat.RGBA32,false){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
             v.mask=Sprite.Create(v.shade,new Rect(1,1,16,16),new Vector2(0,1),1,0,SpriteMeshType.FullRect);
             var shade=SpriteAt("Depth and shadow",14,v.mask,flat);shade.transform.SetParent(tr,false);
             RefreshShade(s);return v;
+        }
+        static readonly int[] compass={-Width,1,Width,-1};
+        int Exposure(int i){
+            int mask=0;
+            for(int k=0;k<4;k++)if(!grid.Solid(Neighbor(i,compass[k])))mask|=1<<k;
+            return mask;
+        }
+        void Vertex(SectorView v,int x,int y)
+        {
+            int mask=0,soil=0;
+            for(int k=0;k<4;k++){
+                int i=Index(x-1+(k&1),y-1+(k>>1));
+                if(!grid.Solid(i))continue;
+                mask|=1<<k;if(grid.Stone[i]==1)soil|=1<<k;
+            }
+            var p=new Vector3Int(x==Width?16:x%16,y==Height?-17:-1-y%16,0);
+            int variant=((x&3)+4*(y&3))*16;
+            v.face.SetTile(p,mask==0||soil==mask?null:blocks[variant+mask]);
+            v.earth.SetTile(p,soil==0?null:edges[variant+soil]);
         }
         void Paint(int i)
         {
@@ -149,15 +186,18 @@ namespace Deepwyn
             var v=chunks[Sector(i)];if(v==null)return;
             var p=new Vector3Int(i%16,-1-(i/Width%16),0);
             int id=grid.Stone[i],seed=(i*41^(i/Width*337)^(i>>2))&0x7fffffff;
-            int mask=0;
-            if(id!=0){
-                if(!grid.Solid(Neighbor(i,-Width)))mask|=1;
-                if(!grid.Solid(Neighbor(i,1)))mask|=2;
-                if(!grid.Solid(Neighbor(i,Width)))mask|=4;
-                if(!grid.Solid(Neighbor(i,-1)))mask|=8;
+            Vertex(v,i%Width,i/Width);
+            v.stone.SetTile(p,id==0?null:blocks[15]);
+            Tile mineral=null;
+            if(id>=3&&id<=7&&Exposure(i)!=0){
+                int join=0;
+                for(int k=0;k<4;k++){
+                    int j=Neighbor(i,compass[k]);
+                    if(j>=0&&grid.Stone[j]==id)join|=1<<k;
+                }
+                mineral=veins[(id-3)*20+(join==0?16+seed%4:join)];
             }
-            v.stone.SetTile(p,id==0?null:blocks[(id-1)*8+seed%8]);
-            v.edge.SetTile(p,mask==0?null:edges[mask+16*(seed%3+(id==1?3:0))]);
+            v.ore.SetTile(p,mineral);
             v.damage.SetTile(p,grid.Damage[i]==0?null:cracks[Mathf.Min(3,grid.Damage[i]*4/ItemInfo.All[id].Life)]);
             Tile deco=null;
             if(id==0&&seed%5==0){
@@ -178,9 +218,16 @@ namespace Deepwyn
                 int row=Mathf.Clamp(start/Width+y,0,Height-1);
                 int i=Index(Mathf.Clamp(start%Width+x,0,Width-1),row);
                 float depth=Mathf.Clamp01((row-6)/65f);
-                float dark=.26f+.43f*depth+(grid.Solid(i)?.15f:0);
-                float alpha=Mathf.Clamp01(dark-light.Field[i]*.085f);
-                pixels[x+1+(16-y)*18]=new Color32(8,7,25,(byte)(alpha*255));
+                int sight=light.Sight[i];
+                float local=Mathf.Clamp01((sight-27)*.28f);
+                bool wall=grid.Solid(i);
+                float cavity=0;
+                if(!wall)foreach(int step in Directions)if(grid.Solid(Neighbor(i,step)))cavity+=.047f;
+                float dark=.16f+.34f*depth+cavity+(wall?.04f:0);
+                float alpha=Mathf.Max(0,dark-light.Field[i]*.069f-local*.65f);
+                // Retain subdued bedding in solid stone. Never expose buried seams or sealed halls.
+                if(sight<9)alpha=Mathf.Lerp(wall?.48f:.99f,alpha,sight/9f);
+                pixels[x+1+(16-y)*18]=new Color32(14,15,31,(byte)(alpha*255));
             }
             chunks[s].shade.SetPixels32(pixels);chunks[s].shade.Apply(false);
         }
@@ -188,7 +235,10 @@ namespace Deepwyn
         {
             Paint(i);
             if(geometry){
-                foreach(int d in Directions)Paint(Neighbor(i,d));
+                int x=i%Width,y=i/Width;
+                for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)
+                    if(dx!=0||dy!=0)Paint(Index(x+dx,y+dy));
+                light.Visit(light.Origin,true);
                 var view=chunks[Sector(i)];
                 if(view!=null&&view.go.activeSelf)view.collider.ProcessTilemapChanges();
                 crystals.Remove(i);
@@ -196,7 +246,8 @@ namespace Deepwyn
             light.Refresh(i);
             for(int s=0;s<chunks.Length;s++)if(chunks[s]!=null){
                 int a=Start(s);
-                if(Mathf.Abs(a%Width+8-i%Width)<=20&&Mathf.Abs(a/Width+8-i/Width)<=20)RefreshShade(s);
+                int radius=geometry?40:20;
+                if(Mathf.Abs(a%Width+8-i%Width)<=radius&&Mathf.Abs(a/Width+8-i/Width)<=radius)RefreshShade(s);
             }
         }
         public void Damage(int i)=>Paint(i);
@@ -209,7 +260,7 @@ namespace Deepwyn
                 bool on=dx<206&&dy<216;
                 var v=chunks[s];
                 if(on&&v==null)v=Make(s);
-                if(v!=null&&on!=v.go.activeSelf)v.go.SetActive(on);
+                if(v!=null&&on!=v.go.activeSelf){v.go.SetActive(on);if(on)RefreshShade(s);}
             }
         }
         void Offer(int i,float distance,int count)
@@ -222,44 +273,58 @@ namespace Deepwyn
         void Recesses(Vector2 center,Vector2 size)
         {
             float d=Mathf.InverseLerp(12,1280,-center.y);
-            Color tint=Color.Lerp(new Color(.99f,.72f,.51f),new Color(.72f,.85f,1f),Mathf.SmoothStep(0,1,d*3));
-            tint=Color.Lerp(tint,new Color(.5f,.67f,.89f),Mathf.InverseLerp(.45f,1,d));
-            for(int k=0;k<3;k++){
-                float depth=k==0?.26f:k==1?.135f:.052f;
+            Color tint=Color.Lerp(new Color(.96f,.85f,.73f),new Color(.72f,.85f,1f),Mathf.SmoothStep(0,1,d*3));
+            tint=Color.Lerp(tint,new Color(.68f,.79f,.99f),Mathf.InverseLerp(.45f,1,d));
+            for(int k=0;k<Profiles.Length;k++){
+                float depth=k==0?.47f:k==1?.31f:k==2?.17f:.064f;
                 float left=1596+Mathf.Round(Mathf.Max(0,center.x-1760)*depth);
-                float baseY=-276+Mathf.Round((center.y+24)*depth);
-                int cx=Mathf.FloorToInt((center.x-left)/960),cy=Mathf.FloorToInt((center.y-baseY)/512);
+                float baseY=-276+Mathf.Round((center.y+24)*depth)+k*13;
+                int cy=Mathf.FloorToInt((center.y-baseY)/512);
                 for(int j=0;j<9;j++){
-                    int x=cx+j%3-1,y=cy+j/3-1;
-                    float px=left+480+x*960,py=baseY+y*512;
+                    int y=cy+j/3-1;
+                    float offset=left-((y*219)&511);
+                    int x=Mathf.FloorToInt((center.x-offset)/960)+j%3-1;
+                    float px=offset+480+x*960,py=baseY+y*512;
                     var b=strata[9*k+j];
                     b.enabled=x>=0&&Mathf.Abs(px-center.x)<=size.x*.5f+481&&Mathf.Abs(py+256-center.y)<=size.y*.5f+257;
                     if(!b.enabled)continue;
-                    b.flipX=(x&1)!=0;b.flipY=(y&1)!=0;
-                    b.transform.position=new Vector3(px,py+(b.flipY?512:0),0)/16;
+                    b.transform.position=new Vector3(px,py,0)/16;
                     b.color=tint;
                 }
             }
         }
         public void Tick(Vector2 center,Vector2 size,float clock,Atmosphere fx)
         {
+            var feet=world.Player.Pixel;
+            int eye=feet.x<Left-460?-1:Cell(Mathf.Max(Left+2,feet.x),feet.x<Left?-14:feet.y+14);
+            bool moved=light.Visit(eye);
             Stream(center,size);
+            if(moved)for(int s=0;s<chunks.Length;s++)
+                if(chunks[s]!=null&&chunks[s].go.activeSelf)RefreshShade(s);
             bool near=center.x+size.x/2>Left-100;
             int q=(int)world.Settings.quality;
             int count=near?Mathf.Min(lamps.Length,1+q*2):0;
             for(int j=0;j<lamps.Length;j++){cost[j]=140000;candidates[j]=-1;}
             Recesses(center,size);
+            rays.color=new Color(1,1,1,world.Light*(1-world.Rain*.8f));
+            for(int i=0;i<fog.Length;i++){
+                var haze=fog[i];haze.enabled=near&&q>0&&center.x>1930&&center.y<90;
+                if(!haze.enabled)continue;
+                var u=center.x+Mathf.Repeat(clock*(i+1)*2-center.x*.73f+302*i,906)-453;
+                haze.transform.position=new Vector3(Mathf.Round(u),Mathf.Round(center.y*.92f-44+i*27),0)/16;
+                haze.color=new Color(.49f,.73f,.84f,.14f);
+            }
             FireGain=0;
             foreach(var pair in torches){
                 int i=pair.Key;var f=pair.Value;
                 float d=(Pixel(i)-world.Player.Pixel).sqrMagnitude;
-                f.enabled=near&&d<220000;
+                f.enabled=near&&d<220000&&light.Sight[i]>0;
                 if(!f.enabled)continue;
                 FireGain=Mathf.Max(FireGain,1-Mathf.Sqrt(d)/170);
                 f.sprite=flame[((int)(clock*10)+i)%6];Offer(i,d,count);
                 if(d<35000&&Random.value<Time.deltaTime*1.1f)fx.Smolder(X(i),Y(i)+13);
             }
-            if(near)foreach(int i in crystals)Offer(i,(Pixel(i)-world.Player.Pixel).sqrMagnitude+1700,count);
+            if(near)foreach(int i in crystals)if(light.Sight[i]>0)Offer(i,(Pixel(i)-world.Player.Pixel).sqrMagnitude+1700,count);
             for(int k=0;k<lamps.Length;k++){
                 int i=candidates[k];var l=lamps[k];var halo=halos[k];l.enabled=halo.enabled=i>=0;
                 if(i<0)continue;
@@ -267,9 +332,9 @@ namespace Deepwyn
                 var hue=crystal?new Color(.22f,.9f,1):new Color(1,.49f,.14f);
                 l.transform.position=new Vector3(X(i),Y(i)+(crystal?0:9),-1)/16;
                 l.color=hue;l.intensity=crystal?.74f:1.55f+.1f*Mathf.Sin(clock*11+i)+.05f*Mathf.Cos(clock*17);
-                l.pointLightOuterRadius=crystal?3.1f:5.7f;
+                l.pointLightOuterRadius=crystal?2.6f:6.6f;
                 l.shadowsEnabled=k==0&&q>=2;l.shadowIntensity=.55f;
-                float scale=crystal?.54f:.92f;
+                float scale=crystal?.31f:.68f;
                 halo.transform.position=l.transform.position-Vector3.up*(58*scale/16);
                 halo.transform.localScale=Vector3.one*scale;hue.a=l.intensity*.34f;halo.color=hue;
             }
@@ -278,7 +343,7 @@ namespace Deepwyn
         {
             Object.Destroy(curtain);
             foreach(var chunk in chunks)if(chunk!=null){Object.Destroy(chunk.mask);Object.Destroy(chunk.shade);}
-            foreach(var set in new[]{blocks,edges,cracks,relief})foreach(var t in set)Object.Destroy(t);
+            foreach(var set in new[]{blocks,edges,veins,cracks,relief})foreach(var t in set)Object.Destroy(t);
         }
     }
 }
