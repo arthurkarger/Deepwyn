@@ -90,13 +90,13 @@ namespace Deepwyn
             int stone=MineGrid.Index(21,14);
             MouseAt(stone+2-MineGrid.Width,1);yield return null;MouseAt(stone+2-MineGrid.Width,-1);
             yield return Snap("Lantern");
+            yield return Cut(stone-1,"Diagonal");
             yield return Cut(stone,"Vertical");
             yield return Snap("Crack");
             yield return Cut(stone,"Break");
             yield return Snap("Pickup");
-            yield return Cut(stone+1+MineGrid.Width,"Diagonal");
             yield return Cut(stone-1,"Horizontal");
-            yield return Cut(stone-1,"Passage");
+            yield return Cut(stone+1,"Passage");
             yield return Snap("After");
             InputSystem.RemoveDevice(mouse);
             var start=new Vector2(-1544,Map.Height(-1544)+1);

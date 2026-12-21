@@ -30,7 +30,7 @@ namespace Deepwyn.Editor
         {
             if(!Application.isBatchMode)EditorApplication.delayCall+=FirstOpen;
         }
-        static bool Ready()=>File.Exists(Prefab)&&AssetDatabase.LoadAllAssetsAtPath(Art+"DVeins.png").OfType<Sprite>().Count()==100&&AssetDatabase.LoadAllAssetsAtPath(Art+"Fittings.png").OfType<Sprite>().Any(s=>s.name=="Fit_HearthGlow");
+        static bool Ready()=>File.Exists(Prefab)&&AssetDatabase.LoadAllAssetsAtPath(Art+"DBeds.png").OfType<Sprite>().Count()==256&&AssetDatabase.LoadAllAssetsAtPath(Art+"DVeins.png").OfType<Sprite>().Count()==100&&AssetDatabase.LoadAllAssetsAtPath(Art+"Fittings.png").OfType<Sprite>().Any(s=>s.name=="Fit_HearthGlow");
         static void FirstOpen()
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode)return;
@@ -53,7 +53,7 @@ namespace Deepwyn.Editor
         static Sprite ArtSprite(string id)=>Get<Sprite>(Art+id+".png");
         static readonly Dictionary<string,(int width,int height,int columns,int rows)> Sheets=new(){
             {"DSwing",(80,64,8,5)},{"DStone",(16,16,16,16)},{"DEdge",(16,16,16,16)},
-            {"DVeins",(16,16,20,5)},{"DMark",(20,20,16,1)},{"DShards",(8,8,12,1)},{"DChip",(16,16,4,1)},{"DDrop",(12,12,11,1)},{"DFire",(16,24,6,1)},{"DRelief",(48,64,6,1)}
+            {"DBeds",(16,16,16,16)},{"DVeins",(16,16,20,5)},{"DMark",(20,20,16,1)},{"DShards",(8,8,12,1)},{"DChip",(16,16,4,1)},{"DDrop",(12,12,11,1)},{"DFire",(16,24,6,1)},{"DRelief",(48,64,12,1)}
         };
         static void ImportArt()
         {
@@ -119,7 +119,7 @@ namespace Deepwyn.Editor
             var platform=atlas.GetPlatformSettings("DefaultTexturePlatform");
             platform.textureCompression=TextureImporterCompression.Uncompressed;atlas.SetPlatformSettings(platform);
             var existing=atlas.GetPackables();if(existing.Length>0)atlas.Remove(existing);
-            atlas.Add(new[]{"Fittings","TSilk","TSilkGlow","TSpring","TLightGlow","DStone","DEdge","DMark","DVeins","DShards","DSwing","DChip","DRelief","DFire","DDrop","Explorer","TTrim","TGarden","TCart","TCrates","TBench","TLight","TMarket","TPot","TWell","TFringe0","TFringe1","TFringe2","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
+            atlas.Add(new[]{"Fittings","TSilk","TSilkGlow","TSpring","TLightGlow","DStone","DBeds","DEdge","DMark","DVeins","DShards","DSwing","DChip","DRelief","DFire","DDrop","Explorer","TTrim","TGarden","TCart","TCrates","TBench","TLight","TMarket","TPot","TWell","TFringe0","TFringe1","TFringe2","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
             var houses=Directory.GetFiles(Art,"*.png").Select(p=>Path.GetFileNameWithoutExtension(p))
                 .Where(id=>id.StartsWith("THouse")||id.StartsWith("TGate")||id.StartsWith("TChurch")
                     ||id.StartsWith("THome")||id.StartsWith("TOutfit")||id.StartsWith("TForge")

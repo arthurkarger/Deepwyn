@@ -125,3 +125,72 @@ for(let [j,c] of ['ac6d45','ab9f9c','493e4a','e27942','b5c7dc','fcbc21','45ded8'
  fx.paste(p,j*8,0)
 }
 fx.save('DShards');
+// Long sloping faults span many cells. These are used only on unbroken walls.
+// Each band has different breaks; neither seams nor strata follow the tile grid.
+const beds=new Pix(256,256);
+for(let layer=0;layer<2;layer++){
+ let p=new Pix(256,128),c=layer?clay:shale;p.box(0,0,256,128,c[2]);
+ let bands=[
+   [0,17,64,103,145,200,230],[14,47,82,161,185,211,244],
+   [24,61,111,130,156,170,193,226],[11,46,121,152,181,240],
+   [7,23,56,84,99,127,171,205,247],[18,69,152,180,223],
+   [6,32,60,91,133,157,186,215,237],[28,45,82,120,174,197,225],
+   [10,60,92,149,209,229,243]
+ ];
+ function y(x,j){return Math.round([0,14,28,39,60,68,88,97,116,128][j]+Math.sin(x*Math.PI/128)*8+Math.sin(x*Math.PI/32+j%9)*3)}
+ bands.forEach((row,j)=>{
+  for(let i=0;i<row.length;i++)for(let u of [0,-256])for(let v of [-128,0,128]){
+   let a=row[i]+u,b=(row[i+1]??row[0]+256)+u,w=b-a;
+   let top=[],bot=[],k=(j*13+i*19)%7;
+   for(let x=a;x<b;x+=4){top.push(x,y(x,j)+v);bot.unshift(x,y(x,j+1)+v+2)}
+   top.push(b,y(b,j)+v);bot.unshift(b-2,y(b,j+1)+v+2);
+   p.poly(top.concat(bot),c[k>3?2:1]);
+   let z=y(a,j)+v;
+   p.chain(top,c[1],3);
+   p.poly([a,z,a+4,z+4,a+3,y(a,j+1)+v-2,a-2,y(a,j+1)+v],c[k===4?0:1]);
+   if(k!==2)p.chain(top.slice(2,Math.max(6,top.length-6)).map((q,t)=>q+(t%2?2:0)),c[k%3?3:2],k%3?3:2);
+   if(w>20&&k%2)p.line(a+7,z+2,a+15,y(a+15,j)+v+2,c[4]);
+   if(w>26&&k>2)p.chain([a+5,z+3,a+11,z+8,a+10,z+12,a+15,z+16],c[1]);
+  }
+ });
+ if(layer)for(let [x,y,h,d] of [[11,2,45,1],[50,60,48,-1],[94,17,26,1],[116,76,41,1],[154,7,73,-1],[217,50,56,1]]){
+  let a=[x,y,x+d*8,y+13,x+d*5,y+19,x+d*12,y+h*.63,x+d*10,y+h*.77,x+d*14,y+h];
+  p.chain(a,c[0],3);p.chain(a,c[3]);p.chain([x+d*5,y+19,x-d*2,y+24,x-d*3,y+31],c[0]);
+  p.oval(x+8,y+12,4,2,shale[2]);p.line(x+6,y+11,x+9,y+10,shale[4])
+ }
+ beds.paste(p,0,layer*128);
+}
+beds.save('DBeds');
+// Small loose lips, bundles of roots and fractured teeth. Baseline at row 63.
+const relief=new Pix(48*12,64);
+for(let k=0;k<12;k++){
+ let p=new Pix(48,64);
+ if(k<4){
+  for(let [a,len] of [[6,13],[14,43],[22,29],[24,19],[33,48],[37,21]]){
+   let x=a;
+   for(let j=0;j<len-(k%3)*5;j+=5){
+    let u=x+Math.round(3*Math.sin(j*.4+a+k));
+    p.line(x,63-j,u,58-j,'241a29',j<9?4:2);
+    p.line(x,63-j,u,58-j,j>15?'875042':'ac724a');
+    if((j+a)%4===0)p.chain([u,58-j,u+4,56-j,u+6,49-j],'744238');
+    x=u
+   }
+   for(let b=0;b<4;b++)p.oval(a+b*2,62-(b+k)%4,2,2,['414125','7a7a39','526136','394231'][b])
+  }
+ }else{
+  let heights=[[6,20,45,18,23],[30,25,21,13,9],[10,29,16,35,5],[4,6,13,11,26],[4,14,28,12,7],[3,5,8,6,5],[16,13,7,9,3],[6,3,7,12,8]][k-4];
+  heights.forEach((h,j)=>{
+   let x=7+j*8,w=j%2?6:8,u=x+(k+j)%6-3,y=63-h;
+   p.poly([x-w,63,x-w+2,62-h*.39,u-1,y,u+2,y,x+w,63],shale[0]);
+   p.poly([x-w+1,62,u,y,x+2,60],shale[2]);
+   p.chain([x-w+2,61,u,y+1,u+1,y],shale[5]);
+   p.line(x-4,60,x+3,58,shale[1]);
+   if(k>=9){
+     p.oval(x,60,5,3,'454333');p.box(x-4,56,6,3,'68643a');p.box(x-2,55,3,1,'ad9752');
+     if(k===11)p.line(x,56,x+3,52,'789068')
+   }
+  })
+ }
+ relief.paste(p,48*k,0)
+}
+relief.save('DRelief');

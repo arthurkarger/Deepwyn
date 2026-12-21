@@ -65,8 +65,8 @@ for(let x of [62,170,332,474,533,711,775,917])buttress(far,x,choose(14,35),choos
 bank(far,106,59,mist,1);bank(far,391,40,mist,-1);
 for(let x of [209,386,581,834]){
  let y=choose(105,194);
- far.poly([x,y,x+10,y,x-35,350,x-72,350],'507582');
- far.poly([x+16,y,x+18,y,x-26,350,x-36,350],'527682')
+ far.poly([x,y,x+10,y,x-35,355,x-72,366],'456c73');
+ far.poly([x+16,y,x+18,y,x-26,355,x-36,351],'497176')
 }
 for(let [x,w,b] of [[92,36,-20],[302,18,26],[536,54,-46],[780,26,18],[897,16,-22]])buttress(pass,x,w,b,arch);
 bank(pass,68,44,arch,1);bank(pass,442,30,arch,-1);
@@ -92,6 +92,21 @@ for(let [x,y,s] of [[39,398,-1],[286,143,1],[460,430,-1],[651,112,1],[832,390,-1
   spit(front,a,y,choose(26,91)-Math.abs(i)*7,choose(5,14),lip,s);
   stone(front,a,y-6,choose(8,21),choose(9,19),lip)
  }
+}
+// Collapse of the old vault. Cracks follow the load of the arch.
+for(let [x,y,u,v] of [[8,236,135,130],[223,350,329,296],[353,180,492,78],[519,251,675,175],[798,302,960,167]]){
+ let z=(x+u)/2;
+ pass.poly([x,y-15,x+21,y-42,z-14,v,z+35,v+13,u,v+31,u+11,v+65,u-23,v+42,z+7,v+39,z-10,v+43,x+4,y],arch[0]);
+ pass.chain([x+4,y-35,z-14,v+1,z+6,v+8],arch[2],4);
+ for(let j=0;j<5;j++){
+  spit(pass,z-4+j*8,v+31,choose(18,56),choose(4,9),arch);
+  stone(pass,z-18+j*11,v+1,choose(9,19),choose(12,32),arch)
+ }
+}
+// A continuous apron covers the bases of the foreground formations.
+for(let x=0;x<W;x+=8){
+ front.box(x,0,8,choose(7,19),lip[0]);
+ front.box(x,489+choose(-4,14),8,32,lip[0])
 }
 function roots(p,x,y,h){
  for(let j=0;j<4;j++){

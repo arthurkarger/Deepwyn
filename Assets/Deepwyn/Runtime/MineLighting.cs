@@ -9,7 +9,7 @@ namespace Deepwyn
     {
         public readonly byte[] Field=new byte[MineGrid.Size];
         readonly byte[] work=new byte[MineGrid.Size];
-        readonly Queue<int> queue=new(1024);
+        readonly Queue<int> queue=new(2048);
         readonly MineGrid grid;
         public MineLighting(MineGrid model){grid=model;Refresh(-1);}
         // Visibility travels through air only. Opaque faces receive a value but never

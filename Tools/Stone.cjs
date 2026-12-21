@@ -57,27 +57,4 @@ function frame(name,w,h,b){
  f.save(name)
 }
 frame('DPanel',244,158,7);frame('DSlot',32,32,4);frame('DButton',78,22,4);
-let relief=new Pix(6*48,64);
-for(let n=0;n<6;n++){
- let p=new Pix(48,64);
- if(n<=1){
-  for(let i=0;i<8;i++){
-   let x=ir(8,36),y=63,l=ir(15,58);
-   for(let k=0;k<l;k+=5){
-    let dx=x+ir(-4,4);
-    p.line(x,y,dx,y-6,'22172b',3);p.line(x+1,y,dx+1,y-6,k>21?'674440':'976344');
-    if(ir(0,3)===1)p.chain([x,y,x-4,y-2,x-6,y-8],'623d35');
-    x=dx;y-=5
-   }
-  }
- }else for(let j=0;j<8;j++){
-  let x=ir(6,40),w=ir(3,9),h=ir(8,57);
-  if(n>=4)h=Math.round(h*.68);
-  p.poly([x-w,63,x-w+1,52,x+1,63-h,x+w,63],'1c1e38');
-  p.poly([x-w+2,63,x+1,63-h,x,58,x+3,63],'38405c');
-  p.line(x-w+1,59,x+1,63-h,'595977')
- }
- relief.paste(p,n*48,0)
-}
-relief.save('DRelief');
 require('./Seams.cjs');

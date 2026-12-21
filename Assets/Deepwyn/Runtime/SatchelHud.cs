@@ -202,7 +202,7 @@ namespace Deepwyn
             }
             ButtonAim|=mineId>=0;
             Guided|=mineId>=0;
-            if(!mobile&&k!=null&&k.leftCtrlKey.isPressed){
+            if(!mobile&&k!=null&&k.leftCtrlKey.isPressed&&!Place&&bag.Equipped.id==Satchel.Pick){
                 Guided=true;
                 deflection=Aim-world.Player.Pixel-new Vector2(0,14);
             }
