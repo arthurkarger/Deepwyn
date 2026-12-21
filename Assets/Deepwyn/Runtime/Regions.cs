@@ -12,6 +12,9 @@ namespace Deepwyn
         public float Channel(int n)=>n switch{0=>Mine,1=>Wet,2=>Forest,_=>Gems};
         public Regions(float x,float y)
         {
+            // Distort the basins in world coordinates so passages cross at different depths.
+            x+=1.45f*(float)Math.Sin(.17*y+.037*x);
+            y+=1.18f*(float)Math.Sin(.14*x-.063*y);
             float Basin(float u,float v,float w,float h)
             {
                 float a=(x-u)/w,b=(y-v)/h;
@@ -28,59 +31,163 @@ namespace Deepwyn
         public static Regions Sample(float px,float py)=>new((px-Left)/16,(Top-py)/16);
     }
     public enum Relic { Root, Rift, Scree, Arch, Beam, Rail, Cart, Chain, Sealed, Axe,
-        Pool, Falls, Moss, Drip, Grove, Cap, Tendril, Prism, Teeth, Geode, Lip }
+        Pool, Falls, Moss, Drip, Grove, Cap, Tendril, Prism, Teeth, Geode, Lip,
+        Stub, Dome, Flute, Broken, Cascade, Cluster, Column, Lichen, Boulder, Taproot, Ladder, Gravel }
+
+    public readonly struct Footprint
+    {
+        public readonly int Seat,Feet;
+        readonly int a,b,c,d,e;
+        public Footprint(int seat,int feet,int a,int b,int c,int d,int e)
+        {
+            Seat=seat;Feet=feet;this.a=a;this.b=b;this.c=c;this.d=d;this.e=e;
+        }
+        public int Band(int n)=>n switch{0=>a,1=>b,2=>c,3=>d,_=>e};
+        public int Height=>e!=0?5:d!=0?4:c!=0?3:b!=0?2:1;
+    }
+
     public readonly struct Landmark
     {
+        // Generated from every opaque pixel by Tools/Relics.cjs. Bit 3 is the pivot.
+        static readonly Footprint[] Layout={
+            // BEGIN FOOTPRINTS
+            new(3, 28, 60, 60, 62, 2, 0),
+            new(3, 62, 62, 62, 30, 0, 0),
+            new(3, 62, 30, 0, 0, 0, 0),
+            new(3, 119, 119, 119, 119, 63, 30),
+            new(3, 119, 55, 50, 62, 127, 127),
+            new(2, 62, 62, 0, 0, 0, 0),
+            new(3, 60, 60, 28, 28, 0, 0),
+            new(3, 14, 14, 14, 12, 4, 0),
+            new(3, 62, 62, 62, 62, 56, 0),
+            new(3, 28, 28, 24, 0, 0, 0),
+            new(2, 62, 62, 0, 0, 0, 0),
+            new(3, 28, 28, 28, 28, 24, 0),
+            new(3, 28, 28, 16, 0, 0, 0),
+            new(3, 28, 28, 12, 8, 8, 0),
+            new(3, 28, 28, 62, 28, 24, 0),
+            new(3, 28, 28, 28, 28, 0, 0),
+            new(3, 28, 60, 124, 63, 59, 0),
+            new(3, 28, 30, 28, 12, 0, 0),
+            new(3, 28, 28, 4, 0, 0, 0),
+            new(3, 28, 28, 12, 0, 0, 0),
+            new(2, 60, 28, 0, 0, 0, 0),
+            new(3, 28, 28, 0, 0, 0, 0),
+            new(3, 28, 28, 8, 0, 0, 0),
+            new(3, 28, 28, 24, 8, 0, 0),
+            new(3, 28, 28, 8, 0, 0, 0),
+            new(3, 28, 28, 28, 8, 0, 0),
+            new(3, 28, 28, 0, 0, 0, 0),
+            new(3, 28, 28, 24, 28, 28, 0),
+            new(3, 28, 28, 8, 0, 0, 0),
+            new(3, 28, 28, 28, 0, 0, 0),
+            new(3, 28, 28, 28, 28, 0, 0),
+            new(3, 28, 28, 28, 24, 0, 0),
+            new(2, 28, 24, 0, 0, 0, 0),
+            // END FOOTPRINTS
+        };
         public readonly Relic Kind;
         public readonly int Cell,Support;
         public bool Ceiling=>Support<Cell;
+        public bool Mirror=>(Cell*31+Cell/Width)%7<3;
+        public Footprint Shape=>Layout[(int)Kind];
+        public int SeatY=>Y(Cell)+(Ceiling?1:-1)*(8+Shape.Seat);
         public bool Shines=>Kind==Relic.Prism||Kind==Relic.Grove||Kind==Relic.Geode||Kind==Relic.Cap;
-        Landmark(Relic type,int index,int anchor){Kind=type;Cell=index;Support=anchor;}
-        // Fit before journal deltas are loaded. An excavated footing must stay missing after reload.
+        Landmark(Relic type,int index,bool ceiling)
+        {Kind=type;Cell=index;Support=index+(ceiling?-Width:Width);}
+        int Project(int bit,int band)=>Index(Cell%Width+(bit-3)*(Mirror?-1:1),Cell/Width+(Ceiling?band:-band));
+        public int Foot(int bit)=>Project(bit,-1);
+
+        // Read the persistent grid, never the lifecycle of the renderer. A wide object
+        // is removed intact if any of its load-bearing cells has been mined.
+        public bool Supported(MineGrid grid)
+        {
+            if(grid.Solid(Cell)||!grid.Solid(Support))return false;
+            int feet=Shape.Feet;
+            for(int k=0;k<7;k++)if((feet&(1<<k))!=0&&!grid.Solid(Foot(k)))return false;
+            if(Kind==Relic.Column)
+                for(int k=2;k<=4;k++)if(!grid.Solid(Project(k,3)))return false;
+            if((Kind==Relic.Prism||Kind==Relic.Teeth||Kind==Relic.Geode)&&grid.Stone[Support]==1)return false;
+            return true;
+        }
+        public bool Fits(MineGrid grid,bool[] taken=null,bool reserve=false)
+        {
+            if(!Supported(grid))return false;
+            int high=Kind==Relic.Column?3:Shape.Height;
+            for(int band=0;band<high;band++){
+                int mask=Shape.Band(band);
+                for(int bit=0;bit<7;bit++)if((mask&(1<<bit))!=0){
+                    int at=Project(bit,band);
+                    if(at<0||grid.Solid(at))return false;
+                    if(taken==null)continue;
+                    if(taken[at])return false;
+                    if(reserve)taken[at]=true;
+                }
+            }
+            return true;
+        }
+        // Fit against the original authored map before loading deltas. Never relocate
+        // an invalidated prop to the floor below when a journal is restored.
         public static Landmark[] Place(MineGrid grid)
         {
             var sites=new List<Landmark>();
+            var taken=new bool[Size];
             void Set(Relic type,params int[] points)
             {
-                int step=type==Relic.Root||type==Relic.Falls||type==Relic.Chain||type==Relic.Drip||
-                    type==Relic.Tendril||type==Relic.Teeth?-Width:Width;
+                bool hanging=type is Relic.Root or Relic.Falls or Relic.Chain or Relic.Drip or
+                    Relic.Tendril or Relic.Teeth or Relic.Stub or Relic.Flute or Relic.Taproot or Relic.Cascade;
                 for(int p=0;p<points.Length;p+=2){
-                    int best=-1,score=int.MaxValue;
-                    int high=type==Relic.Arch||type==Relic.Beam||type==Relic.Sealed||type==Relic.Falls?5:
-                        type==Relic.Lip||type==Relic.Rail||type==Relic.Pool?1:3;
-                    for(int dx=-2;dx<=2;dx++)for(int dy=-7;dy<=7;dy++){
+                    Landmark best=default;
+                    int score=int.MaxValue;
+                    int reach=type==Relic.Column?14:(int)type<21?7:4;
+                    for(int dx=-reach;dx<=reach;dx++)for(int dy=-9;dy<=9;dy++){
+                        int cost=Math.Abs(dx)*4+Math.Abs(dy)*3;
+                        if(cost>=score)continue;
                         int i=Index(points[p]+dx,points[p+1]+dy);
-                        if(i<0||grid.Solid(i)||!grid.Solid(Neighbor(i,step)))continue;
-                        int cost=Math.Abs(dx)*4+Math.Abs(dy)*2;
-                        for(int j=1;j<high;j++)if(grid.Solid(i-j*step))cost+=13;
-                        for(int j=-2;j<=2;j++)if(!grid.Solid(i+step+j))cost+=2;
-                        foreach(var other in sites)if(other.Cell==i)cost+=100;
-                        if(cost<score){score=cost;best=i;}
+                        if(i<0||grid.Solid(i)||taken[i])continue;
+                        var site=new Landmark(type,i,hanging);
+                        if(!site.Fits(grid,taken))continue;
+                        if(type==Relic.Beam&&!grid.Solid(Index(i%Width,i/Width-5)))cost+=12;
+                        if(cost<score){best=site;score=cost;}
                     }
-                    if(best>=0&&score<60)sites.Add(new Landmark(type,best,best+step));
+                    if(score==int.MaxValue)continue;
+                    best.Fits(grid,taken,true);
+                    sites.Add(best);
                 }
             }
-            Set(Relic.Root,5,4,18,7,29,4,42,10,68,7,117,7,145,14,15,26);
-            Set(Relic.Rift,9,9,22,13,36,14,46,18,88,20,104,19,62,36,51,44,82,62);
-            Set(Relic.Scree,3,9,26,13,41,15,70,20,95,21,134,19,60,40,49,60,106,64,22,87);
-            Set(Relic.Arch,30,14,58,22,116,20,20,36,53,41,92,44,139,40,36,58,83,68,39,84,74,89,140,89);
+            Set(Relic.Column,97,65);
             Set(Relic.Beam,49,19,55,20,67,22,76,23,99,20,112,20,125,20,146,22,54,41);
-            Set(Relic.Rail,46,19,52,20,59,22,65,22,80,23,94,20,107,20,118,20,130,20,141,22,57,41);
-            Set(Relic.Cart,62,22,101,20,139,20,50,42);
-            Set(Relic.Chain,44,12,57,11,72,7,86,15,106,12,120,7,133,13,150,19,49,34);
             Set(Relic.Sealed,69,12,82,22,122,13,151,22,64,38);
-            Set(Relic.Axe,38,13,54,20,72,23,89,22,114,20,136,20,44,38,113,43,18,78);
+            Set(Relic.Cart,62,22,101,20,139,20,50,42);
+            Set(Relic.Ladder,44,14,105,18,125,17);
+            Set(Relic.Falls,14,28,86,33,142,33,109,34);
             Set(Relic.Pool,17,36,29,36,58,42,85,43,94,45,112,42,138,41,145,42,99,62,23,57,132,64);
-            Set(Relic.Falls,14,28,31,34,86,33,108,34,142,33,133,53,58,55);
-            Set(Relic.Moss,11,35,23,36,34,36,52,42,78,42,90,43,107,42,130,42,147,41,29,56,43,57,120,63,145,66);
-            Set(Relic.Drip,20,27,40,27,51,36,75,34,91,31,116,31,138,29,149,36,68,56);
+            Set(Relic.Rail,49,18,75,21,106,19,130,20,151,21,57,41);
+            Set(Relic.Arch,30,14,58,22,116,20,20,36,53,41,92,44,139,40,36,58,83,68,39,84,74,89,140,89);
+            Set(Relic.Taproot,2,4,12,6,23,7,38,8,67,10,100,16,30,29,40,45,117,52);
+            Set(Relic.Boulder,3,9,20,13,45,15,76,20,126,17,55,40,83,39,69,62,90,65,38,86,132,88);
+            Set(Relic.Chain,44,12,57,11,72,7,86,15,106,12,120,7,133,13,150,19,49,34);
             Set(Relic.Grove,15,55,35,57,43,57,119,63,133,65,148,64);
-            Set(Relic.Cap,11,52,20,56,26,58,32,54,40,59,47,56,86,67,114,63,126,63,137,66,144,65,151,63);
-            Set(Relic.Tendril,16,51,29,48,38,47,49,50,120,52,134,51,142,50,150,56);
+            Set(Relic.Root,5,4,18,7,29,4,42,10,68,7,117,7,145,14,15,26);
+            Set(Relic.Moss,11,35,23,36,34,36,52,42,78,42,90,43,107,42,130,42,147,41,29,56,43,57,120,63,145,66);
             Set(Relic.Prism,56,63,73,64,90,65,16,86,32,85,54,89,76,90,92,87,121,86,135,89,150,87);
-            Set(Relic.Teeth,57,56,83,55,102,59,25,74,43,79,62,79,80,78,102,80,127,76,140,78);
+            Set(Relic.Tendril,16,51,29,48,38,47,49,50,120,52,134,51,142,50,150,56);
+            Set(Relic.Rift,9,9,22,13,36,14,46,18,88,20,104,19,62,36,51,44,82,62);
+            Set(Relic.Drip,20,27,40,27,51,36,75,34,91,31,116,31,138,29,149,36,68,56);
+            Set(Relic.Cap,11,52,20,56,26,58,32,54,40,59,47,56,86,67,114,63,126,63,137,66,144,65,151,63);
             Set(Relic.Geode,64,63,79,65,109,62,13,83,40,85,65,89,87,88,125,88,142,88);
+            Set(Relic.Lichen,3,9,14,11,26,12,40,15,95,19,15,35,38,55,23,57,121,61,141,66);
+            Set(Relic.Teeth,57,56,83,55,102,59,25,74,43,79,62,79,80,78,102,80,127,76,140,78);
+            Set(Relic.Axe,38,13,54,20,72,23,89,22,114,20,136,20,44,38,113,43,18,78);
+            Set(Relic.Scree,3,9,26,13,41,15,70,20,95,21,134,19,60,40,49,60,106,64,22,87);
+            Set(Relic.Broken,21,13,51,19,118,18,19,36,93,45,51,60,36,84);
+            Set(Relic.Stub,9,4,24,8,40,12,86,16,93,31,15,52,63,56,74,78,97,82);
             Set(Relic.Lip,12,10,33,13,56,21,78,22,108,20,147,22,25,37,66,41,96,44,121,40,23,56,39,59,71,65,129,63,36,86,81,89,139,88);
+            Set(Relic.Dome,5,9,19,13,87,21,39,37,79,43,68,63,113,66,105,81);
+            Set(Relic.Flute,28,5,116,10,21,26,60,36,141,30,38,74,110,63);
+            Set(Relic.Cascade,14,6,62,13,13,31,82,39,139,32,63,80,132,75);
+            Set(Relic.Cluster,30,12,86,22,46,44,96,43,48,53,106,65,70,87);
+            Set(Relic.Gravel,2,9,17,12,28,14,51,19,81,23,114,42,124,60,75,64,71,89);
             return sites.ToArray();
         }
     }

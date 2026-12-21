@@ -53,8 +53,29 @@ namespace Deepwyn
             var s=new GameObject("Raindrop").AddComponent<SpriteRenderer>();
             s.transform.SetParent(transform);s.sprite=fleck;s.sortingOrder=23;return s;
         }
-        static void Emit(ParticleSystem ps,float x,float y)
+        MineGrid rock;
+        readonly ParticleSystem.Particle[] scratch=new ParticleSystem.Particle[70];
+        public void BindRock(MineGrid grid)=>rock=grid;
+        bool Blocked(float x,float y)
         {
+            if(x<MineGrid.Left||rock==null)return false;
+            int i=MineGrid.Cell(x,y);
+            return i<0||rock.Solid(i);
+        }
+        void Clip(ParticleSystem ps)
+        {
+            int n=ps.GetParticles(scratch);
+            bool dirty=false;
+            for(int i=0;i<n;i++){
+                var at=scratch[i].position*16;
+                if(!Blocked(at.x,at.y))continue;
+                scratch[i].remainingLifetime=-1;dirty=true;
+            }
+            if(dirty)ps.SetParticles(scratch,n);
+        }
+        void Emit(ParticleSystem ps,float x,float y)
+        {
+            if(Blocked(x,y))return;
             var e=new ParticleSystem.EmitParams{position=new Vector3(x/16,y/16,0)};
             ps.Emit(e,1);
         }
@@ -68,6 +89,7 @@ namespace Deepwyn
         public void Tick(float dt)
         {
             var c=scene.View.center;float w=scene.View.size.x,h=scene.View.size.y;
+            if(c.x+w*.5f>=MineGrid.Left-20){Clip(smoke);Clip(cinders);Clip(dust);}
             float q=.32f+(int)scene.Settings.quality*.28f;
             time+=Mathf.Min(.1f,dt);
             while(time>=.025f){

@@ -1,8 +1,17 @@
-# Beneath the Silence · validação
+# Underground Art Overhaul · validação
 
-O fluxo manual **Deepwyn · APK Android** compila a revisão indicada em `ref` de `build-deepwyn.yml` no repositório Evergrove-unityport. O alvo é Android ARM64 com IL2CPP, pacote `com.arthurkarger.deepwyn`, versão 0.4.0 e código 5. O arquivo de saída é `Builds/Android/Deepwyn.apk`.
+O fluxo manual **Deepwyn · APK Android** compila a revisão indicada em `ref` de `build-deepwyn.yml` no repositório Evergrove-unityport. O alvo é Android ARM64 com IL2CPP, pacote `com.arthurkarger.deepwyn`, versão 0.4.1 e código 6. O arquivo de saída é `Builds/Android/Deepwyn.apk`.
+
+## Arte subterrânea
+
+A partir da raiz, com Node 20+ e pngjs 7, execute em ordem `node Tools/Seams.cjs`, `node Tools/Galleries.cjs` e `node Tools/Relics.cjs`. O último comando atualiza também as máscaras de apoio e espaço livre em `Regions.cs`. Os bits representam as colunas ocupadas pela união de todos os quadros, em torno do pivô. O jogo calcula os locais no mapa original e valida os apoios contra os blocos atuais após aplicar as alterações do save.
 
 ## Verificações reproduzíveis
+
+- Execute `node Tools/CheckGeology.cjs` para conferir os recortes, os pontos de contato, a continuidade dos painéis, os mapas normais e a junção em x = 2104. A textura das bordas usa a mesma fase de 256 × 128 pixels da rocha contínua.
+- O Editor chama `GeologyChecks.Run` com os dois mapas. O teste cobre as 256 vizinhanças em quatro setores, obstáculos, apoios parciais, pilares, propagação da luz e recarga após escavar. Os arquivos de teste são temporários.
+- Na revisão visual, compare a entrada de dia e à noite. Caminhe nos dois sentidos pela costura e confira teto e piso durante um salto. Repita a inspeção com uma tocha, sem tocha, após cavar uma passagem e após remover os apoios de uma formação larga. A validação dos arquivos isolados não confirma o resultado no aparelho.
+
 
 - Rode `node Tools/CheckSilence.cjs` e `node Tools/CheckTown.cjs` com pngjs 7. O primeiro verifica dimensões, conteúdo, variações entre quadros, paleta e altura em relação a Explorer.png. O segundo inspeciona a cidade e os interiores.
 - Execute **Deepwyn → Prepare Valley** no Unity 6000.0.62f1. Depois de importar, **Deepwyn → Validate imports** também roda na preparação de cada build. O método verifica materiais, referências de áudio, nomes, recortes, 16 PPU, filtragem Point e ausência de mipmaps nas folhas.

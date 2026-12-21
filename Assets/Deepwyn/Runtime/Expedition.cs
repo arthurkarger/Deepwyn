@@ -44,6 +44,7 @@ namespace Deepwyn
             var sites=Landmark.Place(grid);
             save=new ExpeditionSave(legacy?journal:Path.Combine(Application.persistentDataPath,"Deepwyn-035.sav"));
             loaded=save.Load(grid,Bag);
+            fx.BindRock(grid);
             terrain=new MineTerrain(scene,grid,outside,lit,flat,point,sites);
             items=new LooseItems(this,scene,flat);
             UI=new SatchelHud(this,scene,Bag,control.mobile);
@@ -231,7 +232,10 @@ namespace Deepwyn
             for(int k=0;k<flecks.Length;k++)if(life[k]>0){
                 var f=flecks[k];life[k]-=Time.deltaTime;
                 speed[k]+=Vector2.down*Time.deltaTime*16;
-                f.transform.position+=(Vector3)(speed[k]*Time.deltaTime);f.enabled=life[k]>0;
+                f.transform.position+=(Vector3)(speed[k]*Time.deltaTime);
+                var pos=f.transform.position*16;
+                if(!world.Inside&&pos.x>=Left&&grid.Solid(Cell(pos.x,pos.y)))life[k]=0;
+                f.enabled=life[k]>0;
                 var color=f.color;color.a=Mathf.Clamp01(life[k]*9);f.color=color;
             }
         }

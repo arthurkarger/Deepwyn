@@ -15,6 +15,10 @@ namespace Deepwyn
         // Visibility travels through air only. Opaque faces receive a value but never
         // pass it on. Revisit this bounded area only on a cell change or a new opening.
         public readonly byte[] Sight=new byte[MineGrid.Size];
+        // Rind carries no visibility or light. It only reveals sediment within
+        // the first five layers of *solid* stone behind a visible face.
+        public readonly byte[] Rind=new byte[MineGrid.Size];
+        readonly Queue<int> faces=new(512);
         int origin=-2;
         public int Origin=>origin;
         public bool Visit(int cell,bool force=false)
@@ -22,23 +26,52 @@ namespace Deepwyn
             if(!force&&cell==origin)return false;
             if(origin>=0){
                 int x=origin%MineGrid.Width,y=origin/MineGrid.Width;
-                int lo=Math.Max(x-30,0),hi=Math.Min(x+30,MineGrid.Width-1);
-                for(int v=Math.Max(0,y-30);v<=Math.Min(y+30,MineGrid.Height-1);v++)
+                int lo=Math.Max(x-35,0),hi=Math.Min(x+35,MineGrid.Width-1);
+                for(int v=Math.Max(0,y-35);v<=Math.Min(y+35,MineGrid.Height-1);v++){
                     Array.Clear(Sight,MineGrid.Index(lo,v),hi-lo+1);
+                    Array.Clear(Rind,MineGrid.Index(lo,v),hi-lo+1);
+                }
             }
             origin=cell;
             if(cell<0)return true;
             Sight[cell]=31;queue.Enqueue(cell);
             while(queue.Count!=0){
                 int i=queue.Dequeue();
-                if(Sight[i]<=1||grid.Solid(i))continue;
+                if(grid.Solid(i)){
+                    if(Sight[i]>=5){Rind[i]=6;faces.Enqueue(i);}
+                    continue;
+                }
+                if(Sight[i]<=1)continue;
                 foreach(int step in MineGrid.Directions){
                     int j=MineGrid.Neighbor(i,step);
                     if(j<0||Sight[j]!=0)continue;
                     Sight[j]=(byte)(Sight[i]-1);queue.Enqueue(j);
                 }
             }
+            while(faces.Count>0){
+                int i=faces.Dequeue();
+                if(Rind[i]<2)continue;
+                foreach(int step in MineGrid.Directions){
+                    int j=MineGrid.Neighbor(i,step);
+                    if(!grid.Solid(j)||Rind[j]!=0)continue;
+                    Rind[j]=(byte)(Rind[i]-1);faces.Enqueue(j);
+                }
+            }
             return true;
+        }
+        // Restrict the visible light disc to its own chamber. The softer
+        // propagated field beyond it follows open routes around corners.
+        public float Radius(int i)
+        {
+            float r=6.3f;
+            for(int dy=-7;dy<=7;dy++)for(int dx=-7;dx<=7;dx++){
+                int square=dx*dx+dy*dy;
+                if(square<2||square>(r+1)*(r+1))continue;
+                int j=MineGrid.Index(i%MineGrid.Width+dx,i/MineGrid.Width+dy);
+                if(j<0||grid.Solid(j)||grid.Reach(MineGrid.X(i),MineGrid.Y(i),j,180))continue;
+                r=Math.Min(r,Math.Max(.7f,(float)Math.Sqrt(square)-.75f));
+            }
+            return r;
         }
         public void Refresh(int edit)
         {
@@ -57,7 +90,8 @@ namespace Deepwyn
                 foreach(int dir in MineGrid.Directions){
                     int j=MineGrid.Neighbor(i,dir);
                     if(j<0||j%MineGrid.Width<left||j%MineGrid.Width>right||j/MineGrid.Width<up||j/MineGrid.Width>down)continue;
-                    int level=work[i]-1;
+                    // A crystal emits its own light, but cannot relay a stronger torch through rock.
+                    int level=(grid.Solid(i)?7:work[i])-1;
                     if(level<=work[j])continue;
                     work[j]=(byte)level;queue.Enqueue(j);
                 }

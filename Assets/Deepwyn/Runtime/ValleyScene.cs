@@ -66,7 +66,7 @@ namespace Deepwyn
             var tile=new GameObject("Shale").AddComponent<Tilemap>();tile.transform.SetParent(grid.transform,false);
             var renderer=tile.gameObject.AddComponent<TilemapRenderer>();renderer.mode=TilemapRenderer.Mode.Chunk;
             renderer.sharedMaterial=lit;renderer.sortingOrder=12;
-            for(int x=Town.West/16;x<132;x++)for(int y=-12;y<=Mathf.FloorToInt((Map.Height(16*x+8)-8)/P)-1;y++)
+            for(int x=Town.West/16;x<131;x++)for(int y=x<94?-12:-9;y<=Mathf.FloorToInt((Map.Height(16*x+8)-8)/P)-1;y++)
                 if(!Town.Bridge(16*x+8))tile.SetTile(new Vector3Int(x,y,0),strata);
         }
         void Awake()
@@ -88,7 +88,10 @@ namespace Deepwyn
             for(int i=0;i<mist.Length;i++)mist[i]=Paint("Mist",i<3?-65:i<6?-51:-8,flat);
             foreach(var e in Map.layers){
                 Material mat=e.kind=="lit"?lit:e.kind=="wind"||e.kind=="front"?sway:e.kind=="glow"?emissive:flat;
-                var s=Paint(e.id,e.order,mat);s.flipX=e.flip;Pin(s,e.x,e.y);
+                // The fixed cap and the cut apron share the URP 2D rock material.
+                if(e.id=="Vault")mat=lit;
+                string art=e.id=="Quartz"?e.x switch{1805=>"Quartz1",1950=>"Quartz2",2025=>"Quartz3",_=>e.id}:e.id;
+                var s=Paint(art,e.order,mat);s.flipX=e.flip;Pin(s,e.x,e.y-(e.id=="Quartz"||e.id=="Torch"&&e.x>1500?2:0));
                 if(e.id=="Torch"||e.id=="Scree1"||e.id=="Scree2")s.gameObject.AddComponent<ShadowCaster2D>();
                 scenery.Add((e,s));
             }
@@ -150,11 +153,11 @@ namespace Deepwyn
             for(int i=0;i<mist.Length;i++){
                 float k=i<3?.36f:i<6?.67f:1;
                 Pin(mist[i],i==6?1830+Mathf.Sin(age*.1f)*80:x+Mathf.Repeat(i*355+age*3*k-x*k,1065)-532,i<3?22:i<6?3:-19);
-                var c=i==6?new Color(.37f,.84f,.95f):low;c.a=i==6?.48f:.49f+Rain*.27f;mist[i].color=c;
+                var c=i==6?new Color(.73f,.71f,.65f):low;c.a=i==6?.23f:.49f+Rain*.27f;mist[i].color=c;
                 mist[i].enabled=Settings.quality!=Detail.Low||i<3;
             }
             var tint=Color.Lerp(Settings.illumination.Evaluate(Hour),new Color(.49f,.57f,.7f),Rain*.55f);
-            sunLight.color=Color.Lerp(tint,new Color(.42f,.52f,.83f),Cave);sunLight.intensity=1;Streets(tint);
+            sunLight.color=Color.Lerp(tint,new Color(.88f,.81f,.81f),Cave);sunLight.intensity=1;Streets(tint);
             foreach(var (e,s) in scenery){
                 if(e.depth!=1)Pin(s,e.x+(x-256)*(1-e.depth),e.y);
                 switch(e.kind){
@@ -164,13 +167,16 @@ namespace Deepwyn
                     case "district":s.color=new Color(tint.r,tint.g,tint.b,.63f);break;
                     case "distance":s.color=new Color(tint.r,tint.g,tint.b,.81f);break;
                     case "mid":s.color=new Color(tint.r,tint.g,tint.b,.73f);break;
-                    case "cave":s.color=Color.Lerp(new Color(.62f,.72f,.9f),Color.white,Light);break;
+                    case "cave":if(e.id=="Vault")break;s.color=Color.Lerp(new Color(.62f,.72f,.9f),Color.white,Light);break;
                 }
             }
         }
+        internal int SurfaceLights {get;private set;}
         void LightSources()
         {
-            int q=(int)Settings.quality,budget=View.center.x>MineGrid.Left+80?0:1+q*2,shadows=q==3?2:q==2?1:0;
+            int q=(int)Settings.quality,budget=1+q*2,shadows=q==3?2:q==2?1:0;
+            SurfaceLights=0;
+            if(Player.Pixel.x>=MineGrid.Left)budget=Player.Pixel.x>MineGrid.Left+80?0:budget/2;
             // Give the nearest sources the active shadow and light slots.
             for(int i=0;i<budget;i++){
                 int best=i;
@@ -181,15 +187,18 @@ namespace Deepwyn
             }
             foreach(var (data,l,halo) in lanterns){
                 bool visible=Mathf.Abs(data.x-View.center.x)<View.size.x*.5f+data.radius;
+                visible&=Mathf.Abs(data.y-View.center.y)<View.size.y*.5f+data.radius;
                 bool quartz=data.type=="quartz";
                 float flicker=quartz?1:.92f+.06f*Mathf.Sin(age*8+data.x)+.08f*Mathf.Sin(age*13+data.y);
                 float energy=(data.x>1500||data.type=="fire"&&data.x<0?.93f:data.x<0?Mathf.Lerp(.95f,.04f,Light):1-Light*.73f)*flicker;
-                Color color=quartz?new Color(.19f,.94f,1):new Color(1,.50f,.13f);
+                if(quartz)energy*=data.x==1950?.42f:.27f;
+                Color color=quartz?new Color(.48f,.78f,.87f):new Color(1,.50f,.13f);
                 halo.enabled=visible;
                 if(!visible){l.enabled=false;continue;}
                 color.a=energy*.6f;halo.color=color;color.a=1;
                 l.enabled=budget-->0;
                 if(!l.enabled)continue;
+                SurfaceLights++;
                 l.color=color;l.intensity=energy*1.78f;
                 l.shadowsEnabled=!quartz&&shadows-->0;l.shadowIntensity=.34f+.31f*(1-Light);
             }

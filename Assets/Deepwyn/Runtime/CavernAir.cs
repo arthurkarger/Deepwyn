@@ -14,6 +14,7 @@ namespace Deepwyn
         readonly MineGrid map;
         readonly Expedition game;
         readonly SpriteRenderer[] motes=new SpriteRenderer[14];
+        readonly int[] anchors=new int[14];
         readonly float[] life=new float[14],speed=new float[14];
         readonly Sprite[] atlas;
         readonly ValleyScene scene;
@@ -42,7 +43,8 @@ namespace Deepwyn
         public void Tick(float dt)
         {
             var p=scene.Player.Pixel;
-            int center=scene.Inside?-1:Cell(p.x,p.y+14);
+            float mix=Mathf.SmoothStep(0,1,Mathf.InverseLerp(Left-190,Left+48,p.x));
+            int center=scene.Inside||mix<=0?-1:Cell(Mathf.Max(Left+2,p.x),p.x<Left?-14:p.y+14);
             if(center!=last){
                 last=center;bool active=center>=0;
                 echo.enabled=reverb.enabled=active;
@@ -55,7 +57,6 @@ namespace Deepwyn
                         }
                     }
                     volume=space/36f;
-                    echo.wetMix=.032f+volume*.092f;reverb.room=-2450+volume*1230;
                     if(!air.isPlaying)air.Play();
                 }else{
                     air.Stop();air.volume=0;foreach(var track in beds){track.Stop();track.volume=0;}
@@ -64,12 +65,14 @@ namespace Deepwyn
             }
             if(center<0)return;
             var region=Regions.Sample(p.x,p.y);
+            echo.wetMix=mix*(.032f+volume*.092f);
+            reverb.room=Mathf.Lerp(-8000,-2450+volume*1230,mix);
             echo.delay=Mathf.Lerp(echo.delay,51+volume*121+region.Gems*30,dt*3);
             reverb.decayTime=Mathf.Lerp(reverb.decayTime,.35f+volume*1.6f+.52f*region.Wet+.85f*region.Gems,dt*2);
-            air.volume=Mathf.Lerp(air.volume,.11f+volume*.19f+region.Rock*.12f,dt*2);
+            air.volume=Mathf.Lerp(air.volume,mix*(.11f+volume*.19f+region.Rock*.12f),dt*2);
             for(int i=0;i<4;i++){
                 var track=beds[i];
-                track.volume=Mathf.MoveTowards(track.volume,region.Channel(i)*.32f,dt*.21f);
+                track.volume=Mathf.MoveTowards(track.volume,mix*region.Channel(i)*.32f,dt*.21f);
                 if(track.volume>0&&!track.isPlaying)track.Play();
                 if(track.volume==0&&track.isPlaying)track.Stop();
             }
@@ -77,7 +80,7 @@ namespace Deepwyn
                 rare=Random.Range(11,25);
                 air.PlayOneShot(region.Mine>.4f?chain:whistle,.54f);
             }
-            if((timer-=dt)<=0){
+            if(p.x>=Left&&(timer-=dt)<=0){
                 timer=Random.Range(1.2f,3.6f)*(1-.58f*region.Wet);
                 bool slide=Random.value<.24f;
                 int x=center%Width+Random.Range(-7,8),y=center/Width;
@@ -92,15 +95,17 @@ namespace Deepwyn
                         s.enabled=true;s.sprite=atlas[slide?1:11];
                         s.transform.localScale=Vector3.one*(slide?.53f:.47f);
                         s.transform.position=new Vector3(X(i)+Random.Range(-6,7),Y(i)+5,0)/16;
+                        anchors[j]=Neighbor(i,-Width);
                         speed[j]=Random.value;life[j]=1;
                     }
                     break;
                 }
             }
             for(int i=0;i<motes.Length;i++)if(life[i]>0){
-                var s=motes[i];speed[i]+=dt*17;s.transform.position+=Vector3.down*(speed[i]*dt);
+                var s=motes[i];speed[i]+=dt*17;s.transform.position+=Vector3.down*Mathf.Min(.8f,speed[i]*dt);
                 var v=s.transform.position*16;
-                if((life[i]-=dt)<=0||map.Solid(Cell(v.x,v.y))){s.enabled=false;life[i]=0;}
+                int at=Cell(v.x,v.y);
+                if((life[i]-=dt)<=0||at<0||!map.Solid(anchors[i])||map.Solid(at)){s.enabled=false;life[i]=0;}
             }
         }
     }

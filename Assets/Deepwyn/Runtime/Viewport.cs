@@ -90,9 +90,10 @@ namespace Deepwyn
             float margin=size.x*.5f;
             follow.x=Mathf.Clamp(Mathf.Lerp(follow.x,target,1-Mathf.Exp(-dt*5.7f)),Town.West+margin,MineGrid.Right-margin);
             float y=map.Height(pos.x)+size.y*.167f+Mathf.Max(0,pos.y-map.Height(pos.x)-27)*.2f;
-            if(pos.x>=MineGrid.Left-3){
-                y=Mathf.Max(MineGrid.Bottom+size.y*.5f,pos.y+size.y*.086f);
-                follow.y=Mathf.Clamp(Mathf.Lerp(follow.y,y,1-Mathf.Exp(-dt*8)),pos.y-size.y*.28f,pos.y+size.y*.28f);
+            float descent=Mathf.SmoothStep(0,1,Mathf.InverseLerp(MineGrid.Left-164,MineGrid.Left+36,pos.x));
+            if(descent>0){
+                y=Mathf.Lerp(y,Mathf.Max(MineGrid.Bottom+size.y*.5f,pos.y+size.y*.086f),descent);
+                follow.y=Mathf.Clamp(Mathf.Lerp(follow.y,y,1-Mathf.Exp(-dt*Mathf.Lerp(3.2f,8,descent))),pos.y-size.y*.28f,pos.y+size.y*.28f);
             }else follow.y=Mathf.Lerp(follow.y,y,1-Mathf.Exp(-dt*3.2f));
             if(indoors){
                 float range=Mathf.Max(0,132-margin);

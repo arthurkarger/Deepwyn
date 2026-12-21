@@ -1,8 +1,12 @@
-# Deepwyn 0.4.0 · Beneath the Silence
+# Deepwyn 0.4.1 · Underground Art Overhaul
 
-[Compilar Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) · [Validação da versão 0.4.0](Docs/Underground.md)
+[Compilar Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) · [Validação da versão 0.4.1](Docs/Underground.md)
 
 O fluxo do Unity 6000.0.62f1 gera o artefato **Deepwyn-Android-ARM64** após uma compilação bem-sucedida. Extraia **Deepwyn.apk** do ZIP.
+
+## Subterrâneo
+
+A entrada e a mina compartilham os desenhos dos estratos, das fissuras e das bordas. As camadas do fundo se movem em velocidades distintas. As formações ligadas a blocos ficam fixas no terreno. Ao escavar um apoio, a peça correspondente desaparece sem gerar recursos. Os mapas, os minérios e o formato dos saves continuam os mesmos.
 
 ## Espada e moradores
 

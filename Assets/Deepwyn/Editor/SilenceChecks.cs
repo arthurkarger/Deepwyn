@@ -61,7 +61,7 @@ namespace Deepwyn.Editor
             var g=new MineGrid(text);
             var before=(byte[])g.Stone.Clone();
             var props=Landmark.Place(g);
-            var counts=new int[21];
+            var counts=new int[Enum.GetValues(typeof(Relic)).Length];
             foreach(var p in props){
                 Require(!g.Solid(p.Cell)&&g.Solid(p.Support)&&Math.Abs(p.Cell-p.Support)==MineGrid.Width,"prop anchor");
                 counts[(int)p.Kind]++;

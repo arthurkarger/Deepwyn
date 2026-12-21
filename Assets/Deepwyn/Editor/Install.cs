@@ -31,6 +31,8 @@ namespace Deepwyn.Editor
             if(!Application.isBatchMode)EditorApplication.delayCall+=FirstOpen;
         }
         static bool Ready()=>File.Exists(Prefab)
+            &&AssetDatabase.LoadAllAssetsAtPath(Art+"DStone.png").OfType<Sprite>().Count()==2048
+            &&AssetDatabase.LoadAllAssetsAtPath(Art+"DScarp.png").OfType<Sprite>().Count()==256
             &&AssetDatabase.LoadAllAssetsAtPath(Art+"DBlade.png").OfType<Sprite>().Count()==88
             &&AssetDatabase.LoadAllAssetsAtPath(Art+"DGalleries.png").OfType<Sprite>().Count()==84
             &&AssetDatabase.LoadAllAssetsAtPath(Art+"DPeople.png").OfType<Sprite>().Count()==56
@@ -57,7 +59,7 @@ namespace Deepwyn.Editor
         static Sprite ArtSprite(string id)=>Get<Sprite>(Art+id+".png");
         static readonly Dictionary<string,(int width,int height,int columns,int rows)> Sheets=new(){
             {"DBlade",(80,64,8,11)},{"DGalleries",(96,80,4,21)},{"DPeople",(64,40,8,7)},
-            {"DSwing",(80,64,8,5)},{"DStone",(16,16,16,16)},{"DEdge",(16,16,16,16)},
+            {"DSwing",(80,64,8,5)},{"DScarp",(16,16,16,16)},{"DStone",(16,16,16,128)},{"DEdge",(16,16,16,128)},
             {"DBeds",(16,16,16,16)},{"DVeins",(16,16,20,5)},{"DMark",(20,20,16,1)},{"DShards",(8,8,12,1)},{"DChip",(16,16,4,1)},{"DDrop",(12,12,11,1)},{"DFire",(16,24,6,1)},{"DRelief",(48,64,12,1)}
         };
         static void ImportArt()
@@ -102,7 +104,7 @@ namespace Deepwyn.Editor
                     for(int row=0;row<spec.rows;row++)for(int col=0;col<spec.columns;col++){
                         string id=key+"_"+(row*spec.columns+col);
                         var before=Array.Find(old,a=>a.name==id);
-                        var pivot=new Vector2(.5f,(key=="DFire"||key=="DPeople"||key=="DGalleries")?0:(key=="DSwing"||key=="DBlade")?.25f:.5f);
+                        var pivot=new Vector2(.5f,(key=="DFire"||key=="DPeople"||key=="DGalleries"||key=="DRelief")?0:(key=="DSwing"||key=="DBlade")?.25f:.5f);
                         frames.Add(new SpriteRect{name=id,rect=new Rect(col*spec.width,(spec.rows-1-row)*spec.height,spec.width,spec.height),
                             alignment=SpriteAlignment.Custom,pivot=pivot,spriteID=before==null?GUID.Generate():before.spriteID});
                     }
@@ -124,7 +126,7 @@ namespace Deepwyn.Editor
             var platform=atlas.GetPlatformSettings("DefaultTexturePlatform");
             platform.textureCompression=TextureImporterCompression.Uncompressed;atlas.SetPlatformSettings(platform);
             var existing=atlas.GetPackables();if(existing.Length>0)atlas.Remove(existing);
-            atlas.Add(new[]{"Fittings","TSilk","TSilkGlow","TSpring","TLightGlow","DStone","DBeds","DEdge","DMark","DVeins","DShards","DSwing","DBlade","DGalleries","DPeople","DChip","DRelief","DFire","DDrop","Explorer","TTrim","TGarden","TCart","TCrates","TBench","TLight","TMarket","TPot","TWell","TFringe0","TFringe1","TFringe2","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
+            atlas.Add(new[]{"Fittings","TSilk","TSilkGlow","TSpring","TLightGlow","DStone","DScarp","DBeds","DEdge","DMark","DVeins","DShards","DSwing","DBlade","DGalleries","DPeople","DChip","DRelief","DFire","DDrop","Explorer","TTrim","TGarden","TCart","TCrates","TBench","TLight","TMarket","TPot","TWell","TFringe0","TFringe1","TFringe2","Windows","Torch","Fence","Strata0","Strata1","Strata2","Cloud0","Cloud1","Cloud2","Shadow","Moon","Sun"}.Select(n=>(Object)Get<Texture2D>(Art+n+".png")).ToArray());
             var houses=Directory.GetFiles(Art,"*.png").Select(p=>Path.GetFileNameWithoutExtension(p))
                 .Where(id=>id.StartsWith("THouse")||id.StartsWith("TGate")||id.StartsWith("TChurch")
                     ||id.StartsWith("THome")||id.StartsWith("TOutfit")||id.StartsWith("TForge")
@@ -206,11 +208,13 @@ namespace Deepwyn.Editor
             if(lodge.rooms.Length!=city.rooms.Length||parts.Count!=lodge.pieces.Length)throw new InvalidDataException("Rooms");
             foreach(var room in lodge.rooms)foreach(var p in room.items)
                 if(!parts.Contains("Fit_"+p.id))throw new InvalidDataException(p.id);
-            foreach(string id in new[]{"Ridge","Wilds","CaveFar","CaveArch","CaveShelf","CaveSpurs"})ArtSprite(id);
+            foreach(string id in new[]{"Ridge","Wilds","Quartz1","Quartz2","Quartz3","OldRoad","Rill","OldGrowth","Lodes","Sill","Footwall","Caprock","CaveSun","CaveFar","CaveArch","CaveShelf","CaveSpurs"})ArtSprite(id);
             var trims=AssetDatabase.LoadAllAssetsAtPath(Art+"TTrim.png").OfType<Sprite>().Select(s=>s.name).ToHashSet();
             foreach(var pose in poses)if(!trims.Contains("trim_"+pose))throw new InvalidDataException("Seams "+pose);
             foreach(var sheet in Sheets){
                 var sprites=AssetDatabase.LoadAllAssetsAtPath(Art+sheet.Key+".png").OfType<Sprite>().ToArray();
+                if((sheet.Key=="DRelief"||sheet.Key=="DGalleries")&&sprites.Any(s=>s.pivot.y!=0||s.pivot.x!=s.rect.width*.5f))
+                    throw new InvalidDataException(sheet.Key+" contact pivot");
                 if(sprites.Length!=sheet.Value.columns*sheet.Value.rows)throw new InvalidDataException(sheet.Key);
                 var names=sprites.Select(s=>s.name).ToHashSet();
                 for(int n=0;n<sprites.Length;n++)
@@ -227,6 +231,7 @@ namespace Deepwyn.Editor
             DepthChecks.Run(File.ReadAllText(Data+"Depths.txt"));
             DepthChecks.Run(File.ReadAllText(Data+"Depths035.txt"));
             SilenceChecks.Run(File.ReadAllText(Data+"Depths.txt"),File.ReadAllText(Data+"Depths035.txt"));
+            GeologyChecks.Run(File.ReadAllText(Data+"Depths.txt"),File.ReadAllText(Data+"Depths035.txt"));
             CheckDigCollision();
             Debug.Log("Deepwyn: imports OK, "+poses.Count+" poses.");
         }

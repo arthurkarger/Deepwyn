@@ -144,9 +144,7 @@ for(let x of [0,70,452,976,1030,1243,1438])place('Briar1',Math.round(256+(x-256)
 require('./Galleries.cjs');
 place('Chasm',1872,-79,-39,1,'cave');
 place('Vault',1829,-32,-18,1,'cave');
-let crystal=new Pix(50,42);
-for(let [x,t,h,w] of [[20,-11,24,9],[25,6,36,10],[32,10,16,6],[16,-8,12,5],[27,2,19,6]]){let y=40-h;crystal.poly([x-w/2,41,x+t-w/2,y+6,x+t,y,x+t+w/2,y+6,x+w/2,41],'2088a0');crystal.poly([x,41,x+t,y+7,x+t+w/2,y+6,x+w/2,41],'55c7c6');crystal.chain([x+t-w/2,y+6,x+t,y,x+t+w/2,y+6,x+t,y+8,x,41],'a8fcea')}
-crystal.save('Quartz');for(let x of [1612,1805,1950,2025]){place('Quartz',x,floor(x),-4,1,'glow',x%2===0);lamp(x,floor(x)+17,69,'quartz')}
+for(let x of [1612,1805,1950,2025]){place('Quartz',x,floor(x),-4,1,'glow',x%2===0);lamp(x,floor(x)+17,69,'quartz')}
 let torch=new Pix(12,39);torch.line(6,38,5,7,'422335',4);torch.line(5,38,4,7,'b56737');torch.box(2,7,7,6,'392636');torch.box(3,7,5,3,'e75d26');torch.poly([4,9,2,4,5,6,7,0,8,8],'ffbe47');torch.box(4,5,2,4,'fff5ac');torch.save('Torch');
 for(let x of [588,1156,1508,1724,1892]){let y=floor(x);place('Torch',x,y,-1);lamp(x,y+33,70)}
 layers.sort((a,b)=>a.order-b.order);
