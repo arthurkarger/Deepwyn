@@ -236,6 +236,7 @@ namespace Deepwyn
             if(depths!=null&&Event.current.type==EventType.Repaint&&!passage.Changing){
                 if(depths.UI.Talking){DrawSpeech();return;}
                 depths.UI.Draw();
+                if(!depths.UI.Open)depths.Fauna.Draw();
             }
             if(!veil||Event.current.type!=EventType.Repaint)return;
             int old=GUI.depth;GUI.depth=-20;

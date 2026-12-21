@@ -16,6 +16,10 @@ namespace Deepwyn
         readonly string path;
         long committed;
         readonly bool[] altered=new bool[MineGrid.Size/256];
+        // Sector numbers are 0..59. The optional 255 tail belongs to the
+        // same committed snapshot as the rewards, preventing double drops.
+        public int Health=100;
+        public readonly Dictionary<int,int> Wounds=new();
         public float X,Y;
         public int Room=-1;
         public readonly List<LooseItem> Loose=new();
@@ -34,6 +38,7 @@ namespace Deepwyn
                 if(n<260||end+4>f.Length)break;
                 f.Position=end;if(r.ReadInt32()!=~n)break;
                 f.Position=start;
+                Health=100;Wounds.Clear();
                 X=r.ReadSingle();Y=r.ReadSingle();Room=r.ReadInt32();bag.Selected=r.ReadInt32();
                 for(int i=0;i<bag.Slots.Length;i++)bag.Slots[i]=new StackSlot(r.ReadInt32(),r.ReadInt32(),r.ReadInt32());
                 grid.Torches.Clear();
@@ -41,7 +46,15 @@ namespace Deepwyn
                 Loose.Clear();
                 for(int k=r.ReadInt32();k>0;k--)Loose.Add(new LooseItem{id=r.ReadInt32(),count=r.ReadInt32(),room=r.ReadInt32(),x=r.ReadSingle(),y=r.ReadSingle()});
                 while(f.Position<end){
-                    int s=r.ReadByte();altered[s]=true;
+                    int s=r.ReadByte();
+                    if(s==255){
+                        Health=r.ReadByte();Wounds.Clear();
+                        int count=r.ReadUInt16();
+                        if(Health<1||Health>100||f.Position+5*count!=end)throw new InvalidDataException("Creature record");
+                        for(int i=0;i<count;i++)Wounds[r.ReadInt32()]=r.ReadByte();
+                        break;
+                    }
+                    altered[s]=true;
                     int at=MineGrid.Start(s);
                     for(int j=0;j<16;j++,at+=MineGrid.Width){
                         if(r.Read(grid.Stone,at,16)!=16||r.Read(grid.Damage,at,16)!=16)throw new EndOfStreamException();
@@ -69,6 +82,10 @@ namespace Deepwyn
                     altered[s]=true;w.Write((byte)s);
                     int at=MineGrid.Start(s);
                     for(int j=0;j<16;j++,at+=MineGrid.Width){w.Write(grid.Stone,at,16);w.Write(grid.Damage,at,16);}
+                }
+                if(Health!=100||Wounds.Count!=0){
+                    w.Write((byte)255);w.Write((byte)Health);w.Write((ushort)Wounds.Count);
+                    foreach(var a in Wounds){w.Write(a.Key);w.Write((byte)a.Value);}
                 }
                 int n=(int)(f.Position-start);w.Write(~n);size=f.Position;
                 f.Position=start-4;w.Write(n);w.Flush();f.Flush(true);

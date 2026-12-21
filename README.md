@@ -1,8 +1,14 @@
-# Deepwyn 0.4.1 · Underground Rebirth
+# Deepwyn 0.5.0 · Creatures of the Depths
 
-[Compilar Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) · [Validação da versão 0.4.1](Docs/Underground.md)
+[Compilar Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) · [Criaturas e capturas da 0.5.0](Docs/Creatures/) · [Geologia da 0.4.1](Docs/Underground.md)
 
 O fluxo do Unity 6000.0.62f1 gera o artefato **Deepwyn-Android-ARM64** após uma compilação bem-sucedida. Extraia **Deepwyn.apk** do ZIP.
+
+## Criaturas das profundezas
+
+As primeiras criaturas aparecem depois da entrada da mina. Observe a postura antes de se aproximar. O slime se achata antes de saltar, o mineiro levanta a picareta e o golem recua os braços. O contato por si só é seguro. Ataque com **J** ou com o botão da espada e esquive com **K** ou com a espiral.
+
+Os cinco corações representam 100 pontos de vida. Uma criatura derrotada deixa uma unidade de um recurso existente. Se o protagonista morrer, ele retorna à entrada com a mochila intacta, vida cheia e dois segundos de proteção. O jogo guarda a vida do protagonista e as feridas e derrotas das criaturas. Uma criatura derrotada permanece ausente naquela partida.
 
 ## Subterrâneo
 
@@ -14,7 +20,7 @@ A entrada e a mina compartilham os desenhos dos estratos, das fissuras e das bor
 
 ## Espada e moradores
 
-Saia da casa dos pais e siga à esquerda, passando pela loja do pai. Antes da forja há um boneco de palha. A espada fica disponível ao ar livre e nas cavernas sem tomar um espaço da mochila. Durante um golpe, o ataque seguinte pode ser antecipado. A esquiva pode interromper a recuperação. Não há inimigos, dano provocado por moradores, comércio ou fabricação.
+Saia da casa dos pais e siga à esquerda, passando pela loja do pai. Antes da forja há um boneco de palha. A espada fica disponível ao ar livre e nas cavernas sem tomar um espaço da mochila. Durante um golpe, o ataque seguinte pode ser antecipado. A esquiva pode interromper a recuperação. O boneco e os moradores continuam inofensivos.
 
 | Ação | PC | Android |
 | --- | --- | --- |
@@ -96,6 +102,8 @@ O [fluxo exclusivo do Deepwyn](https://github.com/arthurkarger/Evergrove-unitypo
 - **Atmosphere** usa emissores com limites de partículas e reutiliza os respingos. **Soundscape** controla 18 faixas e efeitos originais. O balanço estéreo e o ganho variam com a distância horizontal. O som dos passos muda na ponte, nas ruas de pedra e dentro dos cômodos.
 
 ## Manutenção da arte
+
+A folha de criaturas e o indicador de vida são produzidos por `node Tools/Creatures.cjs`. Para os sons, use `node Tools/Calls.cjs` com FFmpeg instalado. Execute `node Tools/CheckCreatures.cjs` para conferir as poses e os 60 arquivos de áudio. Os testes de combate, apoio, distribuição e persistência estão em **CreatureChecks.cs** e fazem parte de **Deepwyn → Validate imports**.
 
 A ordem de autoria do subterrâneo está em [Underground.md](Docs/Underground.md). Gere a cidade antes da caverna para preservar os recortes da entrada.
 

@@ -144,6 +144,8 @@ namespace Deepwyn
                 fog[i]=SpriteAt("Rock mist",-26+i*4,Resources.Load<Sprite>(Art+"Mist"),flat);
             foreach(var t in grid.Torches)Fire(t.Key);
         }
+        public bool Streamed(int s)=>chunks[s]!=null&&chunks[s].go.activeSelf;
+        public float Visibility(int i)=>i<0?0:Mathf.Clamp01(light.Sight[i]*.15f);
         public void Mark(int i,bool reachable)
         {
             marker.enabled=i>=0;

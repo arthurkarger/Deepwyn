@@ -106,7 +106,7 @@ namespace Deepwyn
             }
             fx=gameObject.AddComponent<Atmosphere>();fx.Init(this);
             sounds=gameObject.AddComponent<Soundscape>();sounds.Init(this);
-            depths=new Expedition(this,input,outside.transform,lit,flat,point,fx);
+            depths=new Expedition(this,input,outside.transform,lit,flat,point,fx,sounds);
             input.hud=depths.UI;
             depths.Restore();
             PreparePeople();
@@ -120,7 +120,8 @@ namespace Deepwyn
         void Update()
         {
             float dt=Time.deltaTime;age+=dt;
-            input.Poll();TickPeople(dt);Interact(dt);Practice(dt);
+            if(!depths.Fauna.Down){input.Poll();TickPeople(dt);Interact(dt);Practice(dt);}
+            else{input.axis=0;input.pressed=false;}
             depths.Tick(dt,passage.Changing);Player.Sample();Player.Animate(dt);View.Track(Player,Map,dt);
             Hour=Mathf.Repeat(Hour+dt/Settings.daySeconds,1);
             Light=Settings.daylight.Evaluate(Hour);

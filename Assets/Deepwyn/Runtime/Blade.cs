@@ -8,7 +8,7 @@ namespace Deepwyn
     {
         static readonly float[] Seconds={.067f,.236f,.265f,.35f,.26f,.32f,.29f,.145f,.16f,.84f,.15f};
         static readonly float[] Roll={5,10,11,11,10,8,5,2};
-        float time,stop,attack,dodge,cooldown;
+        float time,stop,attack,dodge,cooldown,recoil;
         bool down,contact,airRoll;
         public Move State {get;private set;}=Move.Free;
         public int Face {get;private set;}=1;
@@ -24,7 +24,7 @@ namespace Deepwyn
             get {
                 if(Frozen)return 0;
                 if(State==Move.Dodge)return Roll[Frame]*Face;
-                if(State==Move.Hurt)return -Face*3.2f;
+                if(State==Move.Hurt)return -Face*recoil;
                 if(Strike&&Frame>=2&&Frame<=4&&State<=Move.Cleave)
                     return Face*(contact?-.82f:State==Move.Lift?1.4f:State==Move.Cleave?4.4f:2.6f);
                 return 0;
@@ -38,11 +38,14 @@ namespace Deepwyn
         {
             Begin(Move.Free,Face);attack=dodge=stop=0;StartSound=false;
         }
-        // Hook for damage receivers. No health system or attacking actor is needed.
-        public bool TryHurt(int from)
+        // Enemy impacts use the same cancel and roll windows as the training post.
+        public bool TryHurt(int from,int damage=0)
         {
             if(Invulnerable||Frozen||State==Move.Hurt)return false;
-            Clear();Begin(Move.Hurt,from<0?-1:1);return true;
+            Clear();Begin(Move.Hurt,from<0?-1:1);
+            recoil=damage==0?3.2f:Math.Min(4.6f,1.65f+damage*.117f);
+            if(damage>0)stop=.034f;
+            return true;
         }
         public void Tick(float dt,bool grounded,int facing,bool cut,bool dive,bool roll,bool moving,bool mining)
         {
@@ -78,14 +81,19 @@ namespace Deepwyn
             if(!Busy&&(moving||!grounded))Begin(Move.Free,facing);
         }
         // Intersect the two keyed blade sweeps with the padded post. One contact per swing.
-        public bool Hit(float x,float y)
+        public bool InArc(float x,float y,float half,float low,float high)
         {
             if(!Active||contact)return false;
             x*=Face;
             float reach=State==Move.Dive?11:State==Move.Cleave?33:30;
             float bottom=State==Move.Dive?-14:State==Move.Lift&&Frame==4?14:4;
             float top=State==Move.Dive?9:State==Move.Lift||State==Move.Cleave?32:23;
-            if(x+6<(State==Move.Dive?-4:2)||x-6>reach||y+29<bottom||y+5>top)return false;
+            if(x+half<(State==Move.Dive?-4:2)||x-half>reach||y+high<bottom||y+low>top)return false;
+            return true;
+        }
+        public bool Hit(float x,float y,float half=6,float low=5,float high=29)
+        {
+            if(!InArc(x,y,half,low,high))return false;
             contact=true;stop=.016f+.012f*Force;return true;
         }
     }

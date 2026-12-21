@@ -14,6 +14,7 @@ namespace Deepwyn
         public Satchel Bag {get;}
         public SatchelHud UI {get;}
         public float FireGain=>world.Inside?0:terrain.FireGain;
+        public readonly Encounters Fauna;
         readonly ValleyScene world;
         readonly Explorer player;
         readonly Foundation cfg;
@@ -33,7 +34,7 @@ namespace Deepwyn
         int target=-1,pose,cursor;
         bool struck,loaded,saveOK;
         readonly System.Action<int> fall;
-        public Expedition(ValleyScene scene,Controls control,Transform outside,Material lit,Material flat,Light2D point,Atmosphere atmosphere)
+        public Expedition(ValleyScene scene,Controls control,Transform outside,Material lit,Material flat,Light2D point,Atmosphere atmosphere,Soundscape audio)
         {
             world=scene;player=scene.Player;cfg=world.Settings;fx=atmosphere;
             Bag=new Satchel(cfg.maxDurability);fall=Dislodge;
@@ -48,21 +49,24 @@ namespace Deepwyn
             string journal=Path.Combine(folder,"Deepwyn-3.sav");
             string prior=Path.Combine(folder,"Deepwyn-035.sav");
             string fresh=Path.Combine(folder,"Deepwyn-Rebirth.sav");
+            int seed=351;
             bool legacy=CaveWorld.Exists(journal),handmade=CaveWorld.Exists(prior);
             if(legacy||handmade){
                 if(!legacy)journal=prior;
                 grid=new MineGrid(Resources.Load<TextAsset>(legacy?"Deepwyn/Depths":"Deepwyn/Depths035").text);
             }else{
                 journal=fresh;
-                grid=CaveWorld.Open(journal,cfg.caveSeed,out int seed);
+                grid=CaveWorld.Open(journal,cfg.caveSeed,out seed);
                 Debug.Log("Deepwyn • cave seed "+seed);
             }
             var sites=Landmark.Place(grid,!legacy&&!handmade);
+            var dens=Nest.Populate(grid,sites,seed);
             save=new ExpeditionSave(journal);
             loaded=save.Load(grid,Bag);
             fx.BindRock(grid);
             terrain=new MineTerrain(scene,grid,outside,lit,flat,point,sites);
             items=new LooseItems(this,scene,flat);
+            Fauna=new Encounters(scene,grid,terrain,audio,items,outside,lit,flat,chips,dens,save);
             UI=new SatchelHud(this,scene,Bag,control.mobile);
             var events=new GameObject("Stone echoes");events.transform.SetParent(scene.transform,false);
             source=events.AddComponent<AudioSource>();source.playOnAwake=false;
@@ -93,6 +97,8 @@ namespace Deepwyn
         {
             if(!saveOK)return;
             save.X=player.Pixel.x;save.Y=player.Pixel.y;save.Room=world.Room;
+            if(Fauna.Down){save.X=2072;save.Y=-27;save.Room=-1;save.Health=100;}
+            else save.Health=Fauna.Hero.Health;
             items.Snapshot(save.Loose);
             try{save.Save(grid,Bag);}
             catch(System.Exception e){Debug.LogError(e);UI.Message("Falha ao salvar. Verifique o espaço.");}
@@ -213,6 +219,12 @@ namespace Deepwyn
         void Cancel(){player.Swing=target=-1;timer=0;struck=false;}
         public void Tick(float dt,bool changing)
         {
+            Fauna.Step(dt,changing||UI.Open||UI.Talking);
+            if(Fauna.Down){
+                Cancel();terrain.Mark(-1,false);player.Locked=true;
+                if(Fauna.Dying(dt)){player.Locked=false;Return();}
+                return;
+            }
             if(!changing)player.Locked=UI.Open||UI.Talking;
             if((autoSave-=dt)<=0&&!changing)Flush();
             if(changing||UI.Open||UI.Talking||player.Sword.Busy||world.Inside||player.Pixel.x<Left-64){
@@ -244,6 +256,7 @@ namespace Deepwyn
         {
             air.Tick(Time.deltaTime);
             if(!world.Inside)terrain.Tick(world.View.center,world.View.size,age,fx);
+            Fauna.Render(UI.Open?0:Time.deltaTime);
             if(!UI.Open)items.Tick(Time.deltaTime);
             for(int k=0;k<flecks.Length;k++)if(life[k]>0){
                 var f=flecks[k];life[k]-=Time.deltaTime;

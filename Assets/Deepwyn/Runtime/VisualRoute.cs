@@ -27,11 +27,12 @@ namespace Deepwyn
             var keyboard=InputSystem.AddDevice<Keyboard>();
             keyboard.MakeCurrent();
             void KeyPress(params Key[] keys)=>InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));
+            bool gallery=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-creatures")>=0;
             IEnumerator Snap(string name,int wait=6)
             {
                 for(int k=0;k<wait;k++)yield return null;
                 yield return new WaitForEndOfFrame();
-                var shot=ScreenCapture.CaptureScreenshotAsTexture();
+                var shot=gallery?View.CaptureValley():ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine("Frames",name+".png"),shot.EncodeToPNG());
                 Destroy(shot);
                 Debug.Log("Deepwyn: captured "+name+" at "+Player.Pixel+" in room "+Room);
@@ -44,6 +45,21 @@ namespace Deepwyn
             }
             yield return new WaitForSeconds(.4f);
             RainOverride=0;Hour=.43f;
+            // Opt-in gallery. Isolated QA map, regular sector activation and actors.
+            if(gallery){
+                Time.captureDeltaTime=.05f;Hour=.46f;
+                foreach(var mark in new[]{
+                    ("Slime",2728,20),("Bat",2248,-28),("Miner",4168,-236),("Bones",3128,-172),
+                    ("Toad",3416,-540),("Drowned",4040,-572),("Wanderer",2936,-844),
+                    ("Keeper",2472,-988),("Scout",3800,-1148),("Golem",2648,-1212)}){
+                    var pos=new Vector2(mark.Item2,mark.Item3+.6f);
+                    depths.PrepareFrame(pos);Player.Warp(pos,false);View.ChangeRoom(false,pos);
+                    Physics2D.SyncTransforms();yield return Snap(mark.Item1,7);
+                }
+                InputSystem.RemoveDevice(keyboard);Application.Quit();yield break;
+            }
+            // Keep the original gallery/torch collision regression independent of attacks.
+            depths.Fauna.Hero.Shelter(90);
             for(int i=0;i<2;i++){
                 var entrance=Entrance(City.rooms[i],Map);
                 Player.Warp(entrance,false);View.ChangeRoom(false,entrance);

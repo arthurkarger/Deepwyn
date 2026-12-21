@@ -115,6 +115,27 @@ namespace Deepwyn
             lake.SetFloat("_Shore",indoors?0:1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(1472,1588,center.x)));
             lake.SetFloat("_Bloom",q<2?0:q==2?.14f:.24f);
         }
+#if DEEPWYN_VISUAL_CHECK && !UNITY_EDITOR
+        // Windowless QA players may have no readable swapchain. Capture the same
+        // two cameras at integer magnification before the OnGUI pass.
+        public Texture2D CaptureValley()
+        {
+            int w=buffer.width*2,h=buffer.height*2;
+            var old=output.targetTexture;
+            var previous=RenderTexture.active;
+            var target=RenderTexture.GetTemporary(w,h,24);
+            try{
+                output.targetTexture=target;
+                source.Render();output.Render();
+                RenderTexture.active=target;
+                var shot=new Texture2D(w,h,TextureFormat.RGB24,false);
+                shot.ReadPixels(new Rect(0,0,w,h),0,0);shot.Apply();return shot;
+            }finally{
+                output.targetTexture=old;RenderTexture.active=previous;
+                RenderTexture.ReleaseTemporary(target);
+            }
+        }
+#endif
         void OnDestroy()
         {
             if(source)source.targetTexture=null;

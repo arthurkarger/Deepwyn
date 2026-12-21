@@ -16,6 +16,7 @@ namespace Deepwyn
         internal Sprite CurrentPose=>view.sprite;
         internal bool LookingLeft=>view.flipX;
         Sprite[] bladeFrames;
+        public float HurtFlash;
         public bool Locked {get;set;}
         public int Facing=>face;
         public int Swing=-1;
@@ -112,6 +113,7 @@ namespace Deepwyn
         }
         public void Animate(float dt)
         {
+            view.color=HurtFlash>.63f?new Color(1.5f,.59f,.5f):HurtFlash>.02f&&HurtFlash<.63f&&(int)(HurtFlash*17)%2==0?new Color(1,1,1,.62f):Color.white;
             var pos=Pixel;
             view.transform.position=new Vector3(Mathf.Round(pos.x),Mathf.Round(pos.y),0)/P;
             shadow.transform.position=new Vector3(Mathf.Round(pos.x),Mathf.Round(indoors?0:route.Height(pos.x))-3,0)/P;

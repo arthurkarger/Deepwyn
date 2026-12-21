@@ -8,9 +8,27 @@ namespace Deepwyn
         readonly AudioSource[] channels=new AudioSource[Tracks.Length];
         ValleyScene scene;
         float bell=5,creak=2;
+        readonly AudioClip[] calls=new AudioClip[60];
+        readonly AudioSource[] near=new AudioSource[8];
+        int channel;
+        public void CreatureCue(Kind type,Call cue,float x,float y)
+        {
+            Vector2 delta=new Vector2(x,y)-scene.Player.Pixel;
+            float volume=Mathf.SmoothStep(1,0,delta.magnitude/310);
+            if(scene.Inside||volume<.01f)return;
+            int id=(int)type*6+(int)cue;
+            var s=near[channel++%near.Length];
+            s.panStereo=Mathf.Clamp(delta.x/172,-.9f,.9f);s.pitch=Random.Range(.93f,1.06f);
+            s.clip=calls[id];s.volume=volume*(cue==Call.Step?.24f:cue==Call.Notice?.52f:.61f);
+            s.Play();
+        }
         public void Init(ValleyScene world)
         {
             scene=world;
+            for(int n=0;n<calls.Length;n++)calls[n]=Resources.Load<AudioClip>("Deepwyn/Audio/den"+(n/6)+"_"+(n%6));
+            for(int n=0;n<near.Length;n++){
+                var s=near[n]=gameObject.AddComponent<AudioSource>();s.playOnAwake=false;s.spatialBlend=0;
+            }
             for(int i=0;i<channels.Length;i++){
                 var s=channels[i]=gameObject.AddComponent<AudioSource>();
                 s.playOnAwake=false;s.spatialBlend=0;s.clip=Resources.Load<AudioClip>("Deepwyn/Audio/"+Tracks[i]);
