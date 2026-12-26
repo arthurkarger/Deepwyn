@@ -188,7 +188,7 @@ namespace Deepwyn
                 }
                 if(Room==0){Flame(104,10,72);Flame(28,28,54);Flame(-54,52,69);}
                 else if(Room==2){Forge();Flame(104,11,91);Flame(45,17,63);Flame(-62,44,73);}
-                else{Flame(-87,46,78);Flame(54,46,82);}
+                else{PrepareShop();Flame(-87,46,78);Flame(54,46,82);}
                 // Short casters at the feet of the counter and cabinets.
                 foreach(int offset in Room==0?new[]{-53,20,60}:new[]{-78,-22,80}){
                     var occluder=new GameObject("Furniture foot");
@@ -199,10 +199,11 @@ namespace Deepwyn
                 }
                 Player.Warp(new Vector2(Town.InteriorX+d.exit,.6f),true);
             }else{
-                interior.SetActive(false);Destroy(interior);roomLights.Clear();embers.Clear();roomGlow.Clear();
+                Customers.Suspend();interior.SetActive(false);Destroy(interior);roomLights.Clear();embers.Clear();roomGlow.Clear();
                 Player.Warp(Entrance(City.rooms[passage.Door],Map),false);
             }
             Physics2D.SyncTransforms();
+            View.ShopView=Room==1;
             View.ChangeRoom(Inside,Player.Pixel);
         }
         Sprite[] finds,coals;
@@ -258,7 +259,11 @@ namespace Deepwyn
             if(!passage.Changing){
                 door=Inside?Room:City.Near(Player.Pixel,Map);
                 input.actionVisible=door>=0;
-                if(!input.interact||!passage.Begin(door))return;
+                if(!input.interact)return;
+                if(AtCounter){
+                    input.actionVisible=false;door=-1;depths.UI.Counter();return;
+                }
+                if(!passage.Begin(door))return;
                 input.actionVisible=false;
                 Player.Locked=true;sounds.Door();
             }
@@ -283,7 +288,7 @@ namespace Deepwyn
                 GUI.color=new Color(.97f,.75f,.43f,.83f);GUI.DrawTexture(rect,veil);
                 GUI.color=new Color(.105f,.065f,.11f,.96f);GUI.DrawTexture(new Rect(rect.x+2,rect.y+2,rect.width-4,rect.height-4),veil);
                 GUI.color=new Color(1,.9f,.69f);
-                GUI.Label(rect,(input.mobile?"":"[E]  ")+(nearby>=0?"Conversar":depths.CanCollect?"Recolher":Inside?"Sair":City.rooms[door].label+"  ·  Entrar"),label);
+                GUI.Label(rect,(input.mobile?"":"[E]  ")+(nearby>=0?"Conversar":depths.CanCollect?"Recolher":AtCounter?(Customers.Request!=null?"Atender":"Balcão"):Inside?"Sair":City.rooms[door].label+"  ·  Entrar"),label);
             }
             if(fade>0){GUI.color=new Color(.035f,.021f,.063f,fade);GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),veil);}
             GUI.color=Color.white;GUI.depth=old;

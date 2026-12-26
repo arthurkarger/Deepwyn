@@ -31,11 +31,15 @@ namespace Deepwyn
     {
         public const int Pick=9,Torch=10;
         public readonly StackSlot[] Slots=new StackSlot[60];
-        public int Selected;
+        public readonly Ledger Shop;
+        public int Revision {get;private set;}
+        internal void Notify(){Revision++;}
+        int selection;
+        public int Selected {get=>selection;set{if(selection!=value){selection=value;Notify();}}}
         public StackSlot Equipped=>Slots[Selected];
         public Satchel(int durability)
         {
-            Slots[0]=new StackSlot(Pick,1); Slots[1]=new StackSlot(Torch,8);
+            Shop=new Ledger(this);Slots[0]=new StackSlot(Pick,1); Slots[1]=new StackSlot(Torch,8);
         }
         public int Count(int type)
         {
@@ -59,13 +63,13 @@ namespace Deepwyn
                     if(pass==0?s.id!=type:s.id!=0)continue;
                     int n=Math.Min(count,ItemInfo.All[type].Limit-s.count);
                     if(n<=0)continue;
-                    s=new StackSlot(type,s.count+n,wear);count-=n;
+                    Notify();s=new StackSlot(type,s.count+n,wear);count-=n;
                 }
             return count;
         }
         public void Take(int index,int n)
         {
-            ref var s=ref Slots[index];s.count-=n;if(s.count<=0)s=default;
+            Notify();ref var s=ref Slots[index];s.count-=n;if(s.count<=0)s=default;
         }
         public bool Move(int from,int to,bool split=false)
         {
@@ -74,11 +78,11 @@ namespace Deepwyn
             if(a.id==0||(split&&a.count<2))return false;
             if(b.id!=0&&a.id!=b.id){
                 if(split)return false;
-                Slots[from]=b;Slots[to]=a;return true;
+                Notify();Slots[from]=b;Slots[to]=a;return true;
             }
             int n=Math.Min(split?a.count/2:a.count,a.Info.Limit-b.count);
             if(n<=0)return false;
-            Slots[to]=new StackSlot(a.id,b.count+n,a.wear);Take(from,n);return true;
+            Notify();Slots[to]=new StackSlot(a.id,b.count+n,a.wear);Take(from,n);return true;
         }
         public int Equip(int index)
         {

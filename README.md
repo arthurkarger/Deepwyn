@@ -1,8 +1,14 @@
-# Deepwyn 0.7.0 · Steel & Stone
+# Deepwyn 0.8.0 · The Merchant’s Legacy
 
-[Compilar Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) · [Ferraria e equipamentos](Docs/Steel/) · [Luz e mineração na 0.6.0](Docs/Light/) · [Criaturas e capturas da 0.5.0](Docs/Creatures/) · [Geologia da 0.4.1](Docs/Underground.md)
+[Compilar Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) · [Loja da família](Docs/Merchant/) · [Ferraria e equipamentos](Docs/Steel/) · [Luz e mineração na 0.6.0](Docs/Light/) · [Criaturas e capturas da 0.5.0](Docs/Creatures/) · [Geologia da 0.4.1](Docs/Underground.md)
 
 O fluxo do Unity 6000.0.62f1 gera o artefato **Deepwyn-Android-ARM64** após uma compilação bem-sucedida. Extraia **Deepwyn.apk** do ZIP.
+
+## Como abrir sua loja
+
+Entre na loja à esquerda da casa dos pais. Caminhe até o balcão à esquerda e pressione **E** ou toque em **Balcão**. Escolha um produto, quantidade e preço por unidade. Use **Anunciar** e **Abrir loja**. Um galho recolhido na rua já fornece madeira para as primeiras vendas.
+
+Quando o primeiro cliente chegar ao balcão, use **Atender**. Você pode vender, negociar ou recusar. A moeda de ouro aparece na mochila. **Balcão → Fechar loja** mostra o resumo do turno. [Veja as regras de venda, preços e imagens da loja](Docs/Merchant/).
 
 ## Primeira visita à ferraria
 
@@ -73,7 +79,7 @@ Partidas novas usam **Deepwyn-Rebirth.sav** e **Deepwyn-Rebirth.sav.world**. Gua
 
 A partida começa na porta da casa dos pais. À esquerda, procure a placa com uma espada sobre a vitrine da loja da família. A rua sobe até a praça do mercado, o poço, a igreja e o bairro dos artesãos. À direita, o portão leva à ponte de madeira e ao vale da versão 0.1.0, com a casa antiga, o lago, a floresta e a gruta.
 
-A casa dos pais, a loja de equipamentos e a ferraria têm interiores. Aproxime-se da porta no nível da rua e toque em **Entrar** ou pressione **E**. Para sair da ferraria, afaste-se de Bento e use **Sair** ou **E**. Nos outros interiores use o mesmo comando. A transição devolve o protagonista à mesma porta. Os outros imóveis são cenográficos. A loja ainda não vende itens.
+A casa dos pais, a loja de equipamentos e a ferraria têm interiores. Aproxime-se da porta no nível da rua e toque em **Entrar** ou pressione **E**. Para sair da ferraria, afaste-se de Bento e use **Sair** ou **E**. Na loja, afaste-se do balcão para sair com o mesmo comando. A transição devolve o protagonista à mesma porta. Os outros imóveis são cenográficos.
 
 ## Abrir no Unity
 

@@ -25,6 +25,8 @@ namespace Deepwyn
         [Range(.18f,1.2f)] public float swingPeriod=.39f;
         [Range(26,80)] public float reach=48;
         public bool haptics=false;
+        [Header("Loja • intervalo entre clientes em segundos")]
+        [Min(1)] public float arrivalMin=10,arrivalMax=30;
         [Header("Lake")]
         public float amplitude = 1.36f, frequency = .72f, distortion = 1, specular = .46f;
         [Range(0,1)] public float opacity = .28f, attenuation = .35f;

@@ -74,7 +74,7 @@ namespace Deepwyn
             var events=new GameObject("Stone echoes");events.transform.SetParent(scene.transform,false);
             source=events.AddComponent<AudioSource>();source.playOnAwake=false;
             air=new CavernAir(this,scene,grid,outside,flat,chips,source);
-            foreach(var clip in new[]{"knife","chop","thrust","string","anvil","earth","strike","metal","chime","crumble","gather","kindle","satchel","shift","snap","seep","slip","coke","cupric","fissure","golden","tinkle"})
+            foreach(var clip in new[]{"coins","knife","chop","thrust","string","anvil","earth","strike","metal","chime","crumble","gather","kindle","satchel","shift","snap","seep","slip","coke","cupric","fissure","golden","tinkle"})
                 sounds[clip]=Resources.Load<AudioClip>("Deepwyn/Audio/"+clip);
             for(int j=0;j<flecks.Length;j++){
                 var s=flecks[j]=new GameObject("Splinter").AddComponent<SpriteRenderer>();
@@ -96,16 +96,17 @@ namespace Deepwyn
             }
             saveOK=true;
         }
-        public void Flush()
+        public void Flush()=>Store();
+        public bool Store()
         {
-            if(!saveOK)return;
+            if(!saveOK)return false;
             save.X=player.Pixel.x;save.Y=player.Pixel.y;save.Room=world.Room;
             if(Fauna.Down){save.X=2072;save.Y=-27;save.Room=-1;save.Health=100;}
             else save.Health=Fauna.Hero.Health;
             items.Snapshot(save.Loose);
             try{save.Save(grid,Bag);}
-            catch(System.Exception e){Debug.LogError(e);UI.Message("Falha ao salvar. Verifique o espaço.");}
-            autoSave=15;
+            catch(System.Exception e){Debug.LogError(e);UI.Message("Falha ao salvar. Verifique o espaço.");return false;}
+            autoSave=15;return true;
         }
         public void Dispose(){items.Dispose();terrain.Dispose();}
         public void Service()

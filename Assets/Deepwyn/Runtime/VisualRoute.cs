@@ -29,8 +29,10 @@ namespace Deepwyn
             void KeyPress(params Key[] keys)=>InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));
             bool touch=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-light-touch")>=0;
             bool lighting=touch||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-light")>=0;
-            bool phone=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-steel-touch")>=0;
-            bool steel=phone||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-steel")>=0;
+            bool marketPhone=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-market-touch")>=0;
+            bool market=marketPhone||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-market")>=0;
+            bool phone=marketPhone||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-steel-touch")>=0;
+            bool steel=market||phone||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-steel")>=0;
             bool gallery=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-creatures")>=0;
             IEnumerator Snap(string name,int wait=6)
             {
@@ -72,6 +74,59 @@ namespace Deepwyn
                 var area=Screen.safeArea;
                 float u=Mathf.Min(area.height*.85f/158,area.width*.94f/244);
                 IEnumerator Menu(float x,float y)=>Click(area.center+new Vector2(x-122,79-y)*u);
+                if(market){
+                    // Accelerate only the spacing of arrivals in this opt-in fixture.
+                    Customers=new ShopFloor(bag.Shop,512,2,2);
+                    var spot=Entrance(City.rooms[1],Map);
+                    Player.Warp(spot,false);View.ChangeRoom(false,spot);
+                    yield return Snap("Legacy");
+                    yield return Use();yield return new WaitForSeconds(.85f);
+                    if(Room!=1)Debug.LogError("Failed to enter family shop");
+                    bag.Add(4,12);
+                    Player.Warp(new Vector2(Town.InteriorX-49,1),true);
+                    yield return Snap("Merchant",10);
+                    yield return Use();yield return new WaitForSeconds(.25f);
+                    if(!depths.UI.Open)Debug.LogError("Failed counter");
+                    yield return Menu(45,83); // copper
+                    yield return Menu(213,76); // all
+                    yield return Menu(165,95); // keypad
+                    yield return Menu(122,93); // 7
+                    yield return Menu(201,142);
+                    yield return Menu(152,116);
+                    if(bag.Shop.Stock(4)!=12||bag.Shop.Price(4)!=7)Debug.LogError("Failed to offer copper");
+                    yield return Menu(190,141);
+                    if(!bag.Shop.Open)Debug.LogError("Failed to open");
+                    yield return Snap("Vestibule",46);
+                    yield return Snap("Customers",135);
+                    var order=Customers.Request;
+                    if(order==null||Customers.Count!=3){Debug.LogError("Failed queue");Application.Quit(2);yield break;}
+                    int units=order.Quantity;
+                    yield return Use();yield return new WaitForSeconds(.25f);
+                    yield return Menu(121,141);yield return Menu(210,92);yield return Menu(210,92);
+                    yield return Menu(202,141);yield return Menu(39,141);
+                    if(!depths.UI.Open||order.RefusedPrice!=99||bag.Shop.Gold!=0)Debug.LogError("Failed negotiation");
+                    yield return Menu(119,142);yield return Menu(30,109);yield return Menu(202,141);
+                    yield return Menu(42,143);
+                    if(bag.Shop.Gold!=8*units||bag.Count(4)!=12-units||bag.Shop.Price(4)!=7)Debug.LogError("Failed checkout");
+                    yield return Snap("Sold",1);
+                    yield return Snap("Departure",34);
+                    yield return new WaitForSeconds(2.65f);
+                    yield return Use();yield return new WaitForSeconds(.25f);yield return Menu(202,140);
+                    if(bag.Shop.Declines!=1||bag.Shop.Sales!=1)Debug.LogError("Failed refusal");
+                    yield return new WaitForSeconds(.35f);
+                    yield return Use();yield return new WaitForSeconds(.25f);
+                    yield return Menu(192,141);
+                    if(bag.Shop.Open)Debug.LogError("Failed to close");
+                    yield return Menu(121,141);
+                    yield return new WaitForSeconds(5);
+                    if(Customers.Count!=0)Debug.LogError("Failed to clear");
+                    Player.Warp(new Vector2(Town.InteriorX+15,1),true);
+                    yield return new WaitForSeconds(.4f);yield return Use();yield return new WaitForSeconds(.8f);
+                    if(Room!=-1)Debug.LogError("Failed to leave");
+                    Debug.Log("Market route done touch "+phone+" gold "+bag.Shop.Gold+" copper "+bag.Count(4));
+                    InputSystem.RemoveDevice(glass);InputSystem.RemoveDevice(smithMouse);
+                    InputSystem.RemoveDevice(keyboard);Application.Quit();yield break;
+                }
                 var branch=depths.Sample(0);
                 var tree=new Vector2(branch.X,branch.Y+2);
                 Player.Warp(tree,false);View.ChangeRoom(false,tree);yield return Snap("Branch",12);

@@ -77,7 +77,7 @@ namespace Deepwyn
             Map=JsonUtility.FromJson<Valley>(Resources.Load<TextAsset>(Root+"Valley").text);
             input=gameObject.AddComponent<Controls>();input.mobile=Application.isMobilePlatform||Settings.showControls;
 #if DEEPWYN_VISUAL_CHECK && !UNITY_EDITOR
-            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-light-touch")>=0||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-steel-touch")>=0)input.mobile=true;
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-market-touch")>=0||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-light-touch")>=0||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-steel-touch")>=0)input.mobile=true;
 #endif
             input.option=Options;PrepareTown();
             Terrain();
@@ -111,6 +111,7 @@ namespace Deepwyn
             sounds=gameObject.AddComponent<Soundscape>();sounds.Init(this);
             depths=new Expedition(this,input,outside.transform,lit,flat,point,fx,sounds);
             input.hud=depths.UI;
+            Customers=new ShopFloor(depths.Bag.Shop,System.Environment.TickCount,Settings.arrivalMin,Settings.arrivalMax);
             depths.Restore();
             PreparePeople();
         }
@@ -133,6 +134,8 @@ namespace Deepwyn
             Rain=Mathf.MoveTowards(Rain,RainOverride>=0?RainOverride:Mathf.Max(Settings.rain,weather),dt*.38f);
             Wind=Settings.wind.Evaluate(Mathf.Repeat(age*.079f,1))+Rain*.6f;
             Shader.SetGlobalFloat("_Breeze",Wind*1.35f);
+            depths.Bag.Shop.Sync();
+            if(Room==1&&!passage.Changing)ShopTick(dt);
             if(Inside)IndoorLight();else{Sky();LightSources();fx.Tick(dt);}depths.DrawWorld(age);sounds.Tick(dt,depths.FireGain);
         }
         void Sky()

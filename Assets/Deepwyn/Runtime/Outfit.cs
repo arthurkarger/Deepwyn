@@ -47,7 +47,7 @@ namespace Deepwyn
             if((uint)index>=Slots.Length)return false;
             int id=Slots[index].id,slot=CompareSlot(id);
             if(slot<0||Worn[slot]==id||(slot==4||slot==5)&&Has(id))return false;
-            int prior=Worn[slot];Worn[slot]=id;
+            Notify();int prior=Worn[slot];Worn[slot]=id;
             Slots[index]=prior==0?default:new StackSlot(prior,1);
             return true;
         }
@@ -85,6 +85,8 @@ namespace Deepwyn
                 Array.Copy(prior,Slots,Slots.Length);
                 message="Sem espaço na mochila";return false;
             }
+            if(recipe.Output==Torch)Shop.CraftTorches(nout);
+            foreach(var input in recipe.Cost)if(input.id==Torch)Shop.CraftTorches(-input.count*amount);
             message="+"+nout+" "+ItemInfo.All[recipe.Output].Name;return true;
         }
     }

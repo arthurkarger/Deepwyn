@@ -104,6 +104,7 @@ namespace Deepwyn
         }
         void DrawMenu(){
             for(int i=0;i<(forge?4:3);i++)Button(Tab(i),tabs[i],i==tab);
+            if(!forge)Balance(167,7,50);
             Icon(Close,12);
             if(tab==1){DrawGear();return;}
             if(tab>=2){DrawPlans();return;}

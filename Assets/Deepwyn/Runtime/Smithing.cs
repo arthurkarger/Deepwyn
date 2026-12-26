@@ -136,6 +136,7 @@ namespace Deepwyn
             I(93,"Lanterna avançada","Prisma frio com aro de mithril.","Iluminação",3,75);
             R(90,3,Bench.Iluminação,(10,3),(Resin,1),(Rope,1));R(91,1,Bench.Iluminação,(Oil,1),(Parts,2),(29,1));
             R(92,1,Bench.Iluminação,(91,1),(30,2),(31,1));R(93,1,Bench.Iluminação,(92,1),(34,2),(7,2),(Essence,1));
+            GuildRates.Apply(a,Recipes);
             return a;
         }
         public static void Deposit(MineGrid g,int seed)

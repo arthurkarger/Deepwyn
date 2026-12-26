@@ -63,7 +63,7 @@ namespace Deepwyn
                 if(n<260||end+4>f.Length)break;
                 f.Position=end;if(r.ReadInt32()!=~n)break;
                 f.Position=start;
-                Health=100;Wounds.Clear();
+                Health=100;Wounds.Clear();bag.Shop.Reset();
                 X=r.ReadSingle();Y=r.ReadSingle();Room=r.ReadInt32();bag.Selected=r.ReadInt32();
                 Array.Clear(bag.Slots,0,bag.Slots.Length);
                 Array.Clear(bag.Worn,0,bag.Worn.Length);bag.Worn[6]=Smithing.Heirloom;
@@ -76,8 +76,10 @@ namespace Deepwyn
                 for(int k=r.ReadInt32();k>0;k--)grid.Torches.Add(r.ReadInt32(),r.ReadInt32());
                 Loose.Clear();
                 for(int k=r.ReadInt32();k>0;k--)Loose.Add(new LooseItem{id=r.ReadInt32(),count=r.ReadInt32(),room=r.ReadInt32(),x=r.ReadSingle(),y=r.ReadSingle()});
+                bool shopRecord=false;
                 while(f.Position<end){
                     int s=r.ReadByte();
+                    if(s==253){bag.Shop.Read(r);shopRecord=true;continue;}
                     if(s==254){
                         Extended=true;Journey=r.ReadSingle();ReadKit(r,bag,grid,Harvest);continue;
                     }
@@ -94,6 +96,7 @@ namespace Deepwyn
                         if(r.Read(grid.Stone,at,16)!=16||r.Read(grid.Damage,at,16)!=16)throw new EndOfStreamException();
                     }
                 }
+                if(!shopRecord)bag.Shop.LegacyTorches();
                 f.Position=committed=end+4;
             }
             return committed>0;
@@ -128,6 +131,7 @@ namespace Deepwyn
                 foreach(int id in bag.Worn)w.Write((byte)id);
                 w.Write((ushort)Harvest.Count);foreach(var a in Harvest){w.Write(a.Key);w.Write(a.Value);}
                 w.Write((ushort)grid.Reinforced.Count);foreach(int i in grid.Reinforced)w.Write((ushort)i);
+                w.Write((byte)253);bag.Shop.Write(w);
                 if(Health!=100||Wounds.Count!=0){
                     w.Write((byte)255);w.Write((byte)Health);w.Write((ushort)Wounds.Count);
                     foreach(var a in Wounds){w.Write(a.Key);w.Write((byte)a.Value);}

@@ -55,7 +55,7 @@ namespace Deepwyn
         public void ResetTouches(){attacking=mineId=dragId=aimId=drag=-1;Held=false;Dig=Place=hasAim=Guided=false;deflection=Vector2.zero;}
         void Toggle()
         {
-            Open=!Open;stale=true;tab=page=0;forge=false;focus=bag.Selected;split=trash=dragging=false;
+            market=Market.Closed;Open=!Open;stale=true;tab=page=0;forge=false;focus=bag.Selected;split=trash=dragging=false;
             ResetTouches();openedAt=Time.time;game.Sound("satchel");
         }
         void Select(int index)
@@ -93,6 +93,7 @@ namespace Deepwyn
                 stale=true;
                 if(dragId>=0)return;
                 if(Close.Contains(p)){Toggle();return;}
+                if(market!=Market.Closed){TradeTouch(p);return;}
                 if(TabHit(p))return;
                 if(Return.Contains(p)&&AtMine){Toggle();game.Return();return;}
                 if(Vibrate.Contains(p)&&mobile){world.Settings.haptics=!world.Settings.haptics;game.Sound("shift");return;}
@@ -305,8 +306,8 @@ namespace Deepwyn
             if(fade>0||Open){
                 GUI.color=new Color(.035f,.022f,.065f,fade*.63f);GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
                 GUI.color=new Color(1,1,1,Mathf.Max(fade,.05f));
-                GUI.DrawTexture(Panel(0,0,244,158),tab==3?ledger:wood);
-                DrawMenu();
+                GUI.DrawTexture(Panel(0,0,244,158),market!=Market.Closed?bookCover:tab==3?ledger:wood);
+                if(market!=Market.Closed)DrawTrade();else DrawMenu();
                 GUI.color=Color.white;
             }
             if(Time.time<noticeTime){

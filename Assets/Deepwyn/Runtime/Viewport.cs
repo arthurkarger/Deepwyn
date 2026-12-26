@@ -16,7 +16,8 @@ namespace Deepwyn
         RenderTexture buffer;
         int width,height;
         bool indoors;
-        int Resolution=>indoors?164:settings.height/2*2;
+        public bool ShopView {get;set;}
+        int Resolution=>indoors?(ShopView?Mathf.Max(164,2*Mathf.CeilToInt(133f/Mathf.Clamp((float)Screen.width/Mathf.Max(1,Screen.height),1.28f,2.42f))):164):settings.height/2*2;
         float look,shake;
         public void Impact()=>shake=.07f;
         Vector2 follow=new Vector2(286,48);
