@@ -77,7 +77,7 @@ namespace Deepwyn
             Map=JsonUtility.FromJson<Valley>(Resources.Load<TextAsset>(Root+"Valley").text);
             input=gameObject.AddComponent<Controls>();input.mobile=Application.isMobilePlatform||Settings.showControls;
 #if DEEPWYN_VISUAL_CHECK && !UNITY_EDITOR
-            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-light-touch")>=0)input.mobile=true;
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-light-touch")>=0||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-steel-touch")>=0)input.mobile=true;
 #endif
             input.option=Options;PrepareTown();
             Terrain();
@@ -201,7 +201,7 @@ namespace Deepwyn
                 halo.enabled=visible;
                 if(!visible){l.enabled=false;continue;}
                 color.a=energy*.6f;halo.color=color;color.a=1;
-                l.enabled=budget-->0 && !(data.x>1500&&MineTerrain.SoftwareGL);
+                l.enabled=budget-->0 && !MineTerrain.SoftwareGL;
                 if(!l.enabled)continue;
                 SurfaceLights++;
                 l.color=color;l.intensity=energy*1.78f;

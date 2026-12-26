@@ -91,6 +91,7 @@ namespace Deepwyn
         readonly SpriteRenderer[] fog=new SpriteRenderer[3];
         readonly SpriteRenderer rays;
         readonly ValleyScene world;
+        readonly Satchel inventory;
         readonly SpriteRenderer[] strata=new SpriteRenderer[36];
         readonly SpriteRenderer[] scenes=new SpriteRenderer[36];
         readonly Sprite[] subjects=new Sprite[4];
@@ -112,9 +113,9 @@ namespace Deepwyn
             var s=new GameObject(name).AddComponent<SpriteRenderer>();s.transform.SetParent(root,false);
             s.sharedMaterial=material;s.sprite=art;s.sortingOrder=order;return s;
         }
-        public MineTerrain(ValleyScene scene,MineGrid model,Transform parent,Material rock,Material unlit,Light2D source,Landmark[] sites)
+        public MineTerrain(ValleyScene scene,MineGrid model,Transform parent,Material rock,Material unlit,Light2D source,Landmark[] sites,Satchel bag)
         {
-            world=scene;grid=model;lit=rock;flat=unlit;light=new MineLighting(grid,sites);
+            inventory=bag;world=scene;grid=model;lit=rock;flat=unlit;light=new MineLighting(grid,sites);
             root=new GameObject("Eastern gallery").transform;root.SetParent(parent,false);
             var shader=Resources.Load<Shader>("Deepwyn/Shaders/Incident");
             if(shader&&shader.isSupported)incident=new Material(shader);
@@ -147,7 +148,7 @@ namespace Deepwyn
             for(int i=0;i<Width/16;i++)
                 SpriteAt("Upper bed",6,cap,lit).transform.position=new Vector3(Left-8+128+256*i,Top-8,0)/16;
             SpriteAt("Western sill",-20,Resources.Load<Sprite>(Art+"Sill"),lit).transform.position=new Vector3(1606,-26,0)/16;
-            beds=Tiles("DBeds",256);veins=Tiles("DVeins",100);facets=Tiles("DFacet",60);
+            beds=Tiles("DBeds",256);veins=Tiles("DVeins",140);facets=Tiles("DFacet",100);
             foreach(var tile in facets)tile.flags=TileFlags.None;
             cracks=Tiles("DChip",4);scarps=Tiles("DScarp",256);
             for(int i=0;i<Size;i++)if(grid.Stone[i]==7)Sources(i).Add(i);
@@ -263,14 +264,15 @@ namespace Deepwyn
             Vertex(v,i%Width,i/Width);
             v.stone.SetTile(p,id==0?null:collisionTile);
             Tile mineral=null,facet=null;
-            if(id>=3&&id<=7&&Exposure(i)!=0){
+            if((id>=3&&id<=7||id==11||id==12)&&Exposure(i)!=0){
                 int join=0;
                 for(int k=0;k<4;k++){
                     int j=Neighbor(i,compass[k]);
                     if(j>=0&&grid.Stone[j]==id)join|=1<<k;
                 }
                 int variant=join==0?16+seed%4:join;
-                mineral=veins[(id-3)*20+variant];
+                mineral=veins[(id>=11?id-6:id-3)*20+variant];
+                if(id>=11)facet=facets[(id-8)*20+variant];
                 if(id>=4&&id<=6)facet=facets[(id-4)*20+variant];
             }
             v.ore.SetTile(p,mineral);v.glint.SetTile(p,facet);
@@ -377,7 +379,7 @@ namespace Deepwyn
                 if(row==0&&grid.Solid(i))ambient=0;
                 if(row>=Height-2)ambient*=.42f;
                 field[x+1+(y+1)*18]=Filter(ambient,MineLighting.Incident.Mix(default,e,visible));
-                if(minerals&&x>=0&&y>=0&&x<16&&y<16&&grid.Stone[i]>=4&&grid.Stone[i]<=6){
+                if(minerals&&x>=0&&y>=0&&x<16&&y<16&&(grid.Stone[i]>=4&&grid.Stone[i]<=6||grid.Stone[i]>=11)){
                     var p=new Vector3Int(x,-1-y,0);
                     if(v.glint.HasTile(p))v.glint.SetColor(p,Facet(i));
                 }
@@ -500,7 +502,15 @@ namespace Deepwyn
             }
             int eye=feet.x<Left-564?-1:Cell(Mathf.Max(Left+2,feet.x),feet.x<Left?-14:feet.y+14);
             if(center.x+size.x/2>Left-640&&center.x-size.x/2<Left+256)Daylight();
+            int portable=inventory.Worn[7];
+            int priorCell=light.Portable;
+            bool changed=light.Carry(eye,portable,inventory.Has(88));
             bool moved=light.Visit(eye);
+            if(changed)for(int s=0;s<chunks.Length;s++)if(Streamed(s)){
+                int first=Start(s);
+                bool Near(int i)=>i>=0&&Mathf.Abs(first%Width+8-i%Width)<=24&&Mathf.Abs(first/Width+8-i/Width)<=24;
+                if(Near(priorCell)||Near(light.Portable))RefreshShade(s,true);
+            }
             Stream(center,size);
             if(moved)for(int s=0;s<chunks.Length;s++)
                 if(chunks[s]!=null&&chunks[s].go.activeSelf)RefreshShade(s,false,true);
@@ -539,6 +549,7 @@ namespace Deepwyn
                     if(d<35000&&Random.value<Time.deltaTime*2.3f)fx.Smolder(X(i),Y(i)+5);
                 }
             }
+            if(light.Portable>=0&&portable!=0&&count>0&&!grid.Torches.ContainsKey(eye))Offer(eye,88,count);
             if(vein>=0&&count>1)Offer(vein,(Pixel(vein)-feet).sqrMagnitude+8400,count);
             for(int k=0;k<lamps.Length;k++){
                 int i=candidates[k];var l=lamps[k];var halo=halos[k];halo.enabled=i>=0;l.enabled=i>=0&&!SoftwareGL;
@@ -555,6 +566,11 @@ namespace Deepwyn
                     l.color=hue;l.intensity=.34f+.05f*Mathf.Sin(clock*2+i);
                     l.pointLightOuterRadius=2.4f;crystal=true;
                 }
+                if(i==light.Portable&&portable!=0&&!grid.Torches.ContainsKey(i)){
+                    l.color=hue=portable==93?new Color(.52f,.83f,.92f):new Color(1,.73f,.46f);
+                    l.intensity=Smithing.Brightness(portable);l.pointLightOuterRadius=Smithing.Radius(portable)*.72f;
+                    crystal=true;
+                }else if(grid.Reinforced.Contains(i)){l.intensity*=1.12f;l.pointLightOuterRadius=6.3f;}
                 if(radius[i]==0)radius[i]=light.Radius(i);
                 l.pointLightOuterRadius=Mathf.Min(l.pointLightOuterRadius,radius[i]);
                 l.shadowsEnabled=k==0&&q>=2;l.shadowIntensity=.55f;

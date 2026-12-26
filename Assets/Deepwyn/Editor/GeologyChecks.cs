@@ -36,7 +36,7 @@ namespace Deepwyn.Editor
         static void Light()
         {
             var g=new MineGrid(new string('2',Size));
-            var bag=new Satchel(480);
+            var bag=new Satchel(480);bag.Slots[0]=new StackSlot(83,1);
             int torch=Index(14,16),wall=torch+2;
             for(int i=0;i<=10;i++)if(i!=2)g.Stone[torch+i]=0;
             g.Torches.Add(torch,torch+Width);
@@ -93,7 +93,7 @@ namespace Deepwyn.Editor
             Check(roof==3&&soil==roof,"roof seam");
             RockFace.Vertex(g,0,10,out int floor,out soil);
             Check(floor==12&&floor==soil,"bank seam");
-            var bag=new Satchel(480);
+            var bag=new Satchel(480);bag.Slots[0]=new StackSlot(83,1);
             string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".sav");
             try {
                 var journal=new ExpeditionSave(path);

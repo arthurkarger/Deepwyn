@@ -137,6 +137,7 @@ namespace Deepwyn
         public void Shelter(float seconds)=>Grace=seconds;
         public bool Damage(Blade blade,int amount,int from)
         {
+            amount=blade.Gear?.Mitigate(amount)??amount;
             if(Down||Grace>0||!blade.TryHurt(from,amount))return false;
             Health=Max(0,Health-amount);Grace=.78f;return true;
         }
@@ -165,7 +166,7 @@ namespace Deepwyn
             Intent.Attack=>4,Intent.Recovery=>5,Intent.Hurt=>6,Intent.Dead=>7,_=>1};
         float Duration=>State switch{
             Intent.Alert=>.32f,Intent.AttackWindup=>Spec.Telegraph,Intent.Attack=>Spec.Strike,
-            Intent.Recovery=>Spec.Rest,Intent.Hurt=>.23f,Intent.Dead=>.6f,_=>1.24f};
+            Intent.Recovery=>Spec.Rest,Intent.Hurt=>stun,Intent.Dead=>.6f,_=>1.24f};
         public int Frame=>Row==1?(Flying?(int)(time*18)%8:Hopper?(landed?0:Min(7,(int)(travel*18))):
             (int)(travel*8/(Spec.Half>=9?34:22))%8):Row==0?(int)(time*6)%8:Min(7,(int)(time*8/Duration));
         public int Art=>(int)Type*64+Row*8+Frame;
@@ -200,12 +201,19 @@ namespace Deepwyn
             int i=Cell(x,y+12);
             return i>=0&&!g.Solid(i)&&g.Reach(X,Y+BodyHeight*.5f,i,Spec.Sense+70);
         }
-        public bool Hit(MineGrid g,Blade sword,float px,float py)
+        int lastHit=-1;
+        float stun=.23f;
+        public bool Hit(MineGrid g,Blade sword,float px,float py,int roll=100)
         {
-            if(!Alive||!sword.Active||!Visible(g,px,py)||
+            if(!Alive||lastHit==sword.Serial||!sword.Active||!Visible(g,px,py)||
                 !sword.Hit(X-px,Y-py,Spec.Half,0,BodyHeight))return false;
-            int force=sword.Force;
-            Health=Max(0,Health-2-force);push=sword.Face*(31+18*force);perched=false;
+            lastHit=sword.Serial;
+            return Receive(sword.RollDamage(roll),sword.Force,sword.Face);
+        }
+        public bool Receive(int damage,int force,int face){
+            if(!Alive)return false;
+            stun=force>=3?.42f:force==0?.12f:.23f;
+            Health=Max(0,Health-damage);push=face*(31+18*force);perched=false;
             stop=.016f+.012f*force;aware=true;nextSense=0;
             Signal(Call.Wound);if(!Alive)Signal(Call.Death);
             Enter(Alive?Intent.Hurt:Intent.Dead);

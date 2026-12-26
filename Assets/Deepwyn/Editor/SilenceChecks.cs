@@ -91,7 +91,7 @@ namespace Deepwyn.Editor
             for(int i=0;i<6;i++){
                 var bag=new Satchel(480);
                 string basic=Voices.Line(i,1,bag);
-                if(i==3)bag.Take(1,29);else bag.Add(new[]{5,4,7,0,6,7}[i],1);
+                if(i==3)bag.Take(1,7);else bag.Add(new[]{5,4,7,0,6,7}[i],1);
                 Require(basic!=Voices.Line(i,1,bag)&&Voices.Line(i,0,bag).Length>0,"dialogue "+i);
             }
         }

@@ -19,6 +19,31 @@ namespace Deepwyn
         // Sector numbers are 0..59. The optional 255 tail belongs to the
         // same committed snapshot as the rewards, preventing double drops.
         public int Health=100;
+        // Negative keys are surface patches with a game-time cooldown.
+        // Nonnegative keys are unique spent salvage supports.
+        public readonly Dictionary<int,float> Harvest=new();
+        public float Journey;
+        public bool Extended {get;private set;}
+        static void ReadKit(BinaryReader r,Satchel bag,MineGrid grid,Dictionary<int,float> harvest){
+            int count=r.ReadByte();
+            for(int j=0;j<count;j++){
+                int slot=r.ReadByte(),id=r.ReadByte(),qty=r.ReadByte();
+                if(slot<20||slot>=bag.Slots.Length||id>=Smithing.Count||qty<1||qty>ItemInfo.All[id].Limit)
+                    throw new InvalidDataException("Extra inventory");
+                bag.Slots[slot]=new StackSlot(id,qty);
+            }
+            for(int j=0;j<bag.Worn.Length;j++){
+                int id=r.ReadByte(),slot=Smithing.Slot(id);
+                if(id==0?j==6:slot!=j&&!(slot==4&&j==5))throw new InvalidDataException("Equipment");
+                bag.Worn[j]=id;
+            }
+            for(int j=r.ReadUInt16();j>0;j--)harvest.Add(r.ReadInt32(),r.ReadSingle());
+            for(int j=r.ReadUInt16();j>0;j--){
+                int cell=r.ReadUInt16();
+                if(!grid.Torches.ContainsKey(cell))throw new InvalidDataException("Torch");
+                grid.Reinforced.Add(cell);
+            }
+        }
         public readonly Dictionary<int,int> Wounds=new();
         public float X,Y;
         public int Room=-1;
@@ -40,13 +65,22 @@ namespace Deepwyn
                 f.Position=start;
                 Health=100;Wounds.Clear();
                 X=r.ReadSingle();Y=r.ReadSingle();Room=r.ReadInt32();bag.Selected=r.ReadInt32();
-                for(int i=0;i<bag.Slots.Length;i++)bag.Slots[i]=new StackSlot(r.ReadInt32(),r.ReadInt32(),r.ReadInt32());
+                Array.Clear(bag.Slots,0,bag.Slots.Length);
+                Array.Clear(bag.Worn,0,bag.Worn.Length);bag.Worn[6]=Smithing.Heirloom;
+                grid.Reinforced.Clear();Harvest.Clear();Journey=0;Extended=false;
+                for(int i=0;i<20;i++){
+                    bag.Slots[i]=new StackSlot(r.ReadInt32(),r.ReadInt32());
+                    r.ReadInt32(); // retired durability field
+                }
                 grid.Torches.Clear();
                 for(int k=r.ReadInt32();k>0;k--)grid.Torches.Add(r.ReadInt32(),r.ReadInt32());
                 Loose.Clear();
                 for(int k=r.ReadInt32();k>0;k--)Loose.Add(new LooseItem{id=r.ReadInt32(),count=r.ReadInt32(),room=r.ReadInt32(),x=r.ReadSingle(),y=r.ReadSingle()});
                 while(f.Position<end){
                     int s=r.ReadByte();
+                    if(s==254){
+                        Extended=true;Journey=r.ReadSingle();ReadKit(r,bag,grid,Harvest);continue;
+                    }
                     if(s==255){
                         Health=r.ReadByte();Wounds.Clear();
                         int count=r.ReadUInt16();
@@ -74,7 +108,7 @@ namespace Deepwyn
                 f.SetLength(compact?0:committed);f.Position=f.Length;
                 w.Write(Magic);w.Write(0);long start=f.Position;
                 w.Write(X);w.Write(Y);w.Write(Room);w.Write(bag.Selected);
-                foreach(var s in bag.Slots){w.Write(s.id);w.Write(s.count);w.Write(s.wear);}
+                for(int i=0;i<20;i++){var s=bag.Slots[i];w.Write(s.id);w.Write(s.count);w.Write(0);}
                 w.Write(grid.Torches.Count);foreach(var t in grid.Torches){w.Write(t.Key);w.Write(t.Value);}
                 w.Write(Loose.Count);foreach(var d in Loose){w.Write(d.id);w.Write(d.count);w.Write(d.room);w.Write(d.x);w.Write(d.y);}
                 for(int s=0;s<grid.Dirty.Length;s++){
@@ -83,6 +117,17 @@ namespace Deepwyn
                     int at=MineGrid.Start(s);
                     for(int j=0;j<16;j++,at+=MineGrid.Width){w.Write(grid.Stone,at,16);w.Write(grid.Damage,at,16);}
                 }
+                w.Write((byte)254);w.Write(Journey);
+                byte extra=0;
+                for(int j=20;j<bag.Slots.Length;j++)if(bag.Slots[j].id>0)extra++;
+                w.Write(extra);
+                for(int j=20;j<bag.Slots.Length;j++){
+                    var s=bag.Slots[j];if(s.id==0)continue;
+                    w.Write((byte)j);w.Write((byte)s.id);w.Write((byte)s.count);
+                }
+                foreach(int id in bag.Worn)w.Write((byte)id);
+                w.Write((ushort)Harvest.Count);foreach(var a in Harvest){w.Write(a.Key);w.Write(a.Value);}
+                w.Write((ushort)grid.Reinforced.Count);foreach(int i in grid.Reinforced)w.Write((ushort)i);
                 if(Health!=100||Wounds.Count!=0){
                     w.Write((byte)255);w.Write((byte)Health);w.Write((ushort)Wounds.Count);
                     foreach(var a in Wounds){w.Write(a.Key);w.Write((byte)a.Value);}

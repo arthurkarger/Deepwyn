@@ -17,7 +17,7 @@ namespace Deepwyn
         }
         readonly List<Drop> active=new();
         readonly ObjectPool<Drop> pool;
-        readonly Sprite[] art=MineTerrain.Frames("DDrop",11);
+        readonly Sprite[] art=MineTerrain.Frames("SDrops",96);
         readonly PhysicsMaterial2D bounce=new("Shards"){friction=.58f,bounciness=.28f};
         readonly ValleyScene world;
         readonly Expedition owner;

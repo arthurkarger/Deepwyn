@@ -1,13 +1,13 @@
 // A joined seam continues at the same scan line on both sides of a tile.
 // Each deposit has four hand-placed groups: body, rim, fracture and inclusion.
 const {Pix,dir}=require('./Pixels.cjs'),{PNG}=require('pngjs'),fs=require('fs');
-const vein=new Pix(320,80),facets=new Pix(320,48);
+const vein=new Pix(320,112),facets=new Pix(320,80);
 const hues=[
  ['171625','252435','424158','797587','b2a4a2','343551'],
  ['502738','933d31','d46635','ff9a53','ffda94','4d9986'],
  ['492b31','854d39','66606b','b0aca4','f2f1da','cf8147'],
  ['592d24','9c501d','e8941f','ffd757','fff8b2','bb651d'],
- ['282641','394867','3c828e','74d7cf','d0fff1','8875af']
+ ['282641','394867','3c828e','74d7cf','d0fff1','8875af'],['302342','555575','7789a9','b2cfea','f6f8ff','697799'],['142637','15505a','288e90','6dc2b1','dcffe6','7966a4']
 ];
 // Native pixel motifs. Pores on the brittle face, patina, limonite,
 // hairline gold splays and the split faces of rock crystal.
@@ -16,9 +16,11 @@ const stamps=[
  ['.....33...','..5432231.','.55221131.','5121032100','.0103310..','..03115...','...0155...'],
  ['.....553..','..1534430.','.53322000.','3200015531','.01443320.','..322200..','..010.....'],
  ['.......53.','.....2430.','..123310..','.23201253.','310.3430..','0..230....','..520.....'],
- ['.....4....','....342...','....3421.3','3..53421.2','4351342132','3421231231','.32212121.','..212110..','..100.....']
+ ['.....4....','....342...','....3421.3','3..53421.2','4351342132','3421231231','.32212121.','..212110..','..100.....'],
+ ['....3342..','..243220..','.3210..34.','110.24320.','...3210...','..210..32.'],
+ ['...3...34.','..243.532.','.32143210.','231321053.','01210532..','..10321...','...120....']
 ];
-for(let k=0;k<5;k++)for(let m=0;m<20;m++){
+for(let k=0;k<7;k++)for(let m=0;m<20;m++){
  const p=new Pix(16,16),f=new Pix(16,16),c=hues[k],flip=(m&1)!==0;
  const x=7+(m%3),y=7+((m*3+k)%3);
  for(const [bit,points] of [[1,[8,0,8,2,6,4,x,y]],[2,[15,7,13,7,12,6,x,y]],[4,[8,15,8,13,10,10,x,y]],[8,[0,7,2,7,4,9,x,y]]]){
@@ -42,7 +44,7 @@ for(let k=0;k<5;k++)for(let m=0;m<20;m++){
   p.dot(u,v,c[k===1||k===2?5:2]);if(k===3)p.dot(d,e,c[4]);
  }
  vein.paste(p,m*16,k*16);
- if(k>=1&&k<=3)facets.paste(f,m*16,(k-1)*16)
+ if(k>=1&&k!==4)facets.paste(f,m*16,(k>4?k-2:k-1)*16)
 }
 vein.save('DVeins');facets.save('DFacet');
 const cracks=new Pix(64,16),q=new Pix(16,16);
@@ -93,7 +95,7 @@ for(const [id,w,h,depth] of [['Explorer',32,32,42],['TTrim',32,32,24],['DBlade',
 for(const [name,size] of [['DDrop',12],['DItems',24]]){
  const src=PNG.sync.read(fs.readFileSync(dir+'Art/'+name+'.png'));
  const atlas=new Pix(src.width,src.height);src.data.copy(atlas.im.data);
- for(const [k,c] of hues.entries()){
+ for(const [k,c] of hues.slice(0,5).entries()){
   const x=(k+3)*size;
   atlas.box(x,0,size,size,'00000000');
   const tile=new Pix(size,size);

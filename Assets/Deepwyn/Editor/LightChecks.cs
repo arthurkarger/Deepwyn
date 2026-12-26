@@ -78,7 +78,7 @@ namespace Deepwyn.Editor
         {
             foreach(int seed in new[]{2,47,6153}){
                 var g=new Karst(seed).Generate();var sites=Landmark.Place(g,true);
-                var l=new MineLighting(g,sites);var bag=new Satchel(480);
+                var l=new MineLighting(g,sites);var bag=new Satchel(480);bag.Add(10,8);bag.Slots[0]=new StackSlot(83,1);
                 int placed=0;
                 for(int i=0;i<Size&&placed<12;i++){
                     if(i%Width%16!=15||!g.SetTorch(i,bag))continue;

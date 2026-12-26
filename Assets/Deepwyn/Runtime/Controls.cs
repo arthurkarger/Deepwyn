@@ -67,8 +67,8 @@ namespace Deepwyn
                     continue;
                 }
                 if(f.phase==Phase.Began){
-                    if(hud.Consumes(p))continue;
                     if(actionVisible&&ActionRect().Contains(p)){interact=true;continue;}
+                    if(hud.Consumes(p))continue;
                     if(p.x<safe.center.x && stick<0){stick=id;center=p;}
                     else if(Vector2.Distance(p,jumpButton)<radius*1.28f && leap<0){leap=id;pressed=true;}
                     else if(Vector2.Distance(p,runButton)<radius*1.18f && sprint<0)sprint=id;

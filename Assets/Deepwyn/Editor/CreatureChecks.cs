@@ -54,7 +54,7 @@ namespace Deepwyn.Editor
                 float x=a.X-15,y=a.Y;
                 int before=a.Health;
                 if(a.Hit(g,sword,x,y)){
-                    Check(a.Health==Math.Max(0,before-2-sword.Force)&&a.Flash&&sword.Frozen,"hitstop "+k);
+                    Check(a.Health==Math.Max(0,before-1-sword.Force)&&a.Flash&&sword.Frozen,"hitstop "+k);
                     Check(!a.Hit(g,sword,x,y),"double strike "+k);
                 }
                 a.Tick(g,Dt,x,y,sword,hero);

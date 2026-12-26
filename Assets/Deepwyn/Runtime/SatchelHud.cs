@@ -5,7 +5,7 @@ using Phase=UnityEngine.InputSystem.TouchPhase;
 
 namespace Deepwyn
 {
-    public sealed class SatchelHud
+    public sealed partial class SatchelHud
     {
         const string Art="Deepwyn/Art/";
         readonly Texture2D icons=Resources.Load<Texture2D>(Art+"DItems"),
@@ -24,7 +24,8 @@ namespace Deepwyn
         Vector2 origin,last,start,worldAim;
         string notice="";
         GUIStyle font;
-        public bool Talking,Advance,Attack,Roll,Dive;
+        public bool Talking,Advance,Attack,Roll,Dive,Held;
+        int attacking=-1;
         Rect sword,roll;
         Rect bar,pack,mine,torch,service,safe;
         public bool Open {get;private set;}
@@ -51,10 +52,10 @@ namespace Deepwyn
             for(int i=0;i<100;i++)counts[i]=i.ToString();
         }
         public void Message(string msg){notice=msg;noticeTime=Time.time+2.1f;}
-        public void ResetTouches(){mineId=dragId=aimId=drag=-1;Dig=Place=hasAim=Guided=false;deflection=Vector2.zero;}
+        public void ResetTouches(){attacking=mineId=dragId=aimId=drag=-1;Held=false;Dig=Place=hasAim=Guided=false;deflection=Vector2.zero;}
         void Toggle()
         {
-            Open=!Open;focus=bag.Selected;split=trash=dragging=false;
+            Open=!Open;stale=true;tab=page=0;forge=false;focus=bag.Selected;split=trash=dragging=false;
             ResetTouches();openedAt=Time.time;game.Sound("satchel");
         }
         void Select(int index)
@@ -64,11 +65,11 @@ namespace Deepwyn
         }
         static Vector2 GUIPos(Vector2 p)=>new(p.x,Screen.height-p.y);
         Rect Panel(float x,float y,float w,float h)=>new(origin.x+x*unit,origin.y+y*unit,w*unit,h*unit);
-        Rect Slot(int i)=>Panel(11+27*(i%5),30+27*(i/5),26,26);
+        Rect Slot(int i)=>Panel(11+27*(i%5),30+27*(i%20/5),26,26);
         Rect Action(int i)=>Panel(153,85+i*18,80,17);
         Rect Quick(int i)=>new(bar.x+i*bar.height,bar.y,bar.height,bar.height);
         Rect Close=>Panel(220,6,17,17);
-        Rect Return=>Panel(11,139,133,15);
+        Rect Return=>Panel(92,139,52,15);
         Rect Vibrate=>Panel(153,139,80,15);
         void Layout()
         {
@@ -89,11 +90,13 @@ namespace Deepwyn
         void Down(Vector2 p,int id,bool right)
         {
             if(Open){
+                stale=true;
                 if(dragId>=0)return;
                 if(Close.Contains(p)){Toggle();return;}
+                if(TabHit(p))return;
                 if(Return.Contains(p)&&AtMine){Toggle();game.Return();return;}
                 if(Vibrate.Contains(p)&&mobile){world.Settings.haptics=!world.Settings.haptics;game.Sound("shift");return;}
-                for(int i=0;i<20;i++)if(Slot(i).Contains(p)){
+                for(int i=20*page;i<20*(page+1);i++)if(Slot(i).Contains(p)){
                     if(split&&focus!=i){
                         if(bag.Move(focus,i,true)){game.Sound("shift");focus=i;split=false;}
                         else Message("Escolha um espaço vazio ou compatível");
@@ -105,26 +108,27 @@ namespace Deepwyn
                 var s=bag.Slots[focus];
                 if(s.id==0)return;
                 if(Action(0).Contains(p)){
-                    focus=bag.Equip(focus);game.Sound("shift");split=trash=false;
+                    Activate(s.id);split=trash=false;
                 }else if(Action(1).Contains(p)&&s.count>1){split=!split;trash=false;}
-                else if(Action(2).Contains(p)&&s.id!=Satchel.Pick){
+                else if(Action(2).Contains(p)&&s.id!=39&&s.id!=Satchel.Pick){
                     if(trash){game.Discard(focus);trash=false;}else trash=true;
                     split=false;
                 }
                 return;
             }
+            if(mobile&&world.ActionAt(GUIPos(p)))return;
             if(pack.Contains(p)){Toggle();return;}
             if(world.Room==1&&service.Contains(p)){game.Service();return;}
             for(int i=0;i<5;i++)if(Quick(i).Contains(p)){Select(i);return;}
             if(mobile&&!world.Inside){
-                if(sword.Contains(p)){Attack=true;Dive=p.y>sword.y+sword.height*.65f;return;}
+                if(sword.Contains(p)){attacking=id;Attack=Held=true;Dive=p.y>sword.y+sword.height*.65f;return;}
                 if(roll.Contains(p)){Roll=true;return;}
             }
             if(!AtMine)return;
             if(mobile&&mine.Contains(p)){
                 if(mineId>=0)return;
-                int tool=bag.Locate(Satchel.Pick);
-                if(tool<0||bag.Slots[tool].wear==0){Message("Recupere a picareta na loja");return;}
+                int tool=bag.BestPick;
+                if(tool<0)return;
                 focus=bag.Equip(tool);
                 pressedAt=p;deflection=Vector2.zero;hasAim=false;
                 mineId=id;Dig=Guided=ButtonAim=true;return;
@@ -134,7 +138,7 @@ namespace Deepwyn
             if(mobile&&aimId>=0)return;
             if(!mobile&&right){Place=true;return;}
             aimId=id;worldAim=ScreenToWorld(p);hasAim=true;
-            if(bag.Equipped.id==Satchel.Torch)Place=true;
+            if(Smithing.Torch(bag.Equipped.id))Place=true;
             else Dig=true;
         }
         void Move(Vector2 p,int id)
@@ -152,13 +156,15 @@ namespace Deepwyn
         {
             if(dragId==id){
                 if(drag>=0&&dragging&&!cancel){
-                    for(int i=0;i<20;i++)if(Slot(i).Contains(p)&&bag.Move(drag,i,split)){
-                        focus=i;game.Sound("shift");break;
+                    stale=true;
+                    for(int i=20*page;i<20*(page+1);i++)if(Slot(i).Contains(p)&&bag.Move(drag,i,split)){
+                        focus=i;stale=true;game.Sound("shift");break;
                     }
                     split=trash=false;
                 }
                 dragId=drag=-1;dragging=false;
             }
+            if(attacking==id){Held=false;attacking=-1;}
             if(aimId==id)aimId=-1;
             if(mineId==id)mineId=-1;
         }
@@ -175,7 +181,7 @@ namespace Deepwyn
                 // Keep both thumb zones free but accept a reachable torch target
                 // beside the player's boots in the middle of the screen.
                 var delta=ScreenToWorld(p)-world.Player.Pixel-Vector2.up*14;
-                return bag.Equipped.id==Satchel.Torch&&Mathf.Abs(p.x-safe.center.x)<safe.width*.18f
+                return Smithing.Torch(bag.Equipped.id)&&Mathf.Abs(p.x-safe.center.x)<safe.width*.18f
                     &&delta.sqrMagnitude<=world.Settings.reach*world.Settings.reach;
             }
             return p.x>safe.center.x||Mathf.Abs(ScreenToWorld(p).x-world.Player.Pixel.x)<82;
@@ -199,7 +205,7 @@ namespace Deepwyn
                 return;
             }
             if(k!=null&&!Open&&!world.Inside){
-                Attack=k.jKey.wasPressedThisFrame;Dive=k.sKey.isPressed;Roll=k.kKey.wasPressedThisFrame;
+                Held=k.jKey.isPressed||attacking>=0;Attack=k.jKey.wasPressedThisFrame;Dive=k.sKey.isPressed;Roll=k.kKey.wasPressedThisFrame;
             }
             if(k!=null){
                 if(k.tabKey.wasPressedThisFrame||Open&&k.escapeKey.wasPressedThisFrame)Toggle();
@@ -228,11 +234,11 @@ namespace Deepwyn
             }
             ButtonAim|=mineId>=0;
             Guided|=mineId>=0;
-            if(!mobile&&k!=null&&k.leftCtrlKey.isPressed&&!Place&&bag.Equipped.id==Satchel.Pick){
+            if(!mobile&&k!=null&&k.leftCtrlKey.isPressed&&!Place&&Smithing.IsPick(bag.Equipped.id)){
                 Guided=true;
                 deflection=Aim-world.Player.Pixel-new Vector2(0,14);
             }
-            Dig|=mineId>=0||aimId>=0&&bag.Equipped.id==Satchel.Pick;
+            Dig|=mineId>=0||aimId>=0&&Smithing.IsPick(bag.Equipped.id);
             if(Open||Roll||Attack)Dig=Place=false;
         }
         void Text(Rect r,string label,float height,Color color,TextAnchor anchor=TextAnchor.MiddleCenter,bool wrap=false)
@@ -254,17 +260,11 @@ namespace Deepwyn
             }
             GUI.DrawTexture(r,slot);
             if(s.id==0)return;
-            Icon(Inset(r,.1f),s.id);
+            ArtIcon(Inset(r,.1f),s.id);
             if(s.count>1){
                 var label=new Rect(r.x+.42f*w,r.y+.55f*w,w*.49f,w*.34f);
                 GUI.color=new Color(.06f,.04f,.08f,.9f);GUI.DrawTexture(label,Texture2D.whiteTexture);GUI.color=Color.white;
                 Text(label,counts[s.count],w*.275f,paper);
-            }
-            if(s.id==Satchel.Pick){
-                var meter=new Rect(r.x+w*.13f,r.y+w*.824f,w*.74f,w*.065f);
-                GUI.color=new Color(.46f,.11f,.11f);GUI.DrawTexture(meter,Texture2D.whiteTexture);
-                meter.width*=Mathf.Clamp01((float)s.wear/world.Settings.maxDurability);
-                GUI.color=new Color(.62f,.85f,.51f);GUI.DrawTexture(meter,Texture2D.whiteTexture);GUI.color=Color.white;
             }
         }
         void Button(Rect rect,string label,bool enabled=true)
@@ -279,7 +279,7 @@ namespace Deepwyn
                 if(mobile&&!world.Inside){
                     GUI.color=new Color(1,1,1,.82f);
                     GUI.DrawTexture(sword,slot);GUI.DrawTexture(roll,slot);
-                    GUI.DrawTextureWithTexCoords(Inset(sword,.08f),blade,new Rect(0,0,.5f,1));
+                    ArtIcon(Inset(sword,.08f),bag.WeaponId);
                     GUI.DrawTextureWithTexCoords(Inset(roll,.08f),blade,new Rect(.5f,0,.5f,1));
                     GUI.color=Color.white;
                 }
@@ -290,39 +290,23 @@ namespace Deepwyn
                         var offset=Vector2.ClampMagnitude(deflection*safe.height,mine.width*.52f);
                         knob=new Rect(knob.x+offset.x,knob.y-offset.y,knob.width,knob.height);
                     }
-                    Icon(knob,9);
-                    GUI.DrawTexture(torch,slot);Icon(Inset(torch,.1f),10);
+                    ArtIcon(knob,bag.BestPick<0?9:bag.Slots[bag.BestPick].id);
+                    GUI.DrawTexture(torch,slot);ArtIcon(Inset(torch,.1f),bag.Equipped.id==90?90:10);
                 }
                 if(Time.time<expires){
                     float h=safe.height;
                     var rect=new Rect(safe.center.x-h*.126f,safe.y+h*(.145f-.025f*(1-Mathf.Clamp01(expires-Time.time))),h*.252f,h*.05f);
                     GUI.color=new Color(.06f,.04f,.08f,.82f);GUI.DrawTexture(rect,Texture2D.whiteTexture);GUI.color=Color.white;
-                    Icon(new Rect(rect.x,rect.y,rect.height,rect.height),collected);
+                    ArtIcon(new Rect(rect.x,rect.y,rect.height,rect.height),collected);
                     Text(new Rect(rect.x+rect.height,rect.y,rect.width-rect.height,rect.height),pickup,h*.026f,paper);
                 }
-                if(world.Room==1)Button(service,"Repor kit");
+                if(world.Room==1)Button(service,"Repor tochas");
             }
             if(fade>0||Open){
                 GUI.color=new Color(.035f,.022f,.065f,fade*.63f);GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
                 GUI.color=new Color(1,1,1,Mathf.Max(fade,.05f));
-                GUI.DrawTexture(Panel(0,0,244,158),wood);
-                Text(Panel(11,7,133,20),"MOCHILA",11*unit,gold);
-                Icon(Close,12);
-                for(int i=0;i<20;i++)Cell(Slot(i),i,i==focus);
-                var s=bag.Slots[focus];
-                Text(Panel(152,24,83,14),s.Info.Name,8.7f*unit,gold);
-                if(s.id!=0){
-                    string stats=s.id==9?s.wear+" / "+world.Settings.maxDurability:s.Info.Category+" × "+s.count;
-                    Text(Panel(152,38,83,11),stats,7.7f*unit,paper);
-                }
-                Text(Panel(152,49,83,35),split?"Escolha o destino da metade da pilha.":s.Info.Description,7.1f*unit,paper,TextAnchor.MiddleCenter,true);
-                Button(Action(0),focus<5?"Selecionar":"Na barra",s.id>0);
-                Button(Action(1),split?"Cancelar":"Dividir",s.count>1);
-                Button(Action(2),trash?"Confirmar?":"Descartar",s.id!=9&&s.id!=0);
-                if(AtMine)Button(Return,"Voltar à entrada");
-                else Text(Return,"Arraste para organizar",7.2f*unit,paper);
-                if(mobile)Button(Vibrate,world.Settings.haptics?"Vibrar · Sim":"Vibrar · Não");
-                if(dragging&&drag>=0)Icon(new Rect(last.x-13*unit,last.y-13*unit,26*unit,26*unit),bag.Slots[drag].id);
+                GUI.DrawTexture(Panel(0,0,244,158),tab==3?ledger:wood);
+                DrawMenu();
                 GUI.color=Color.white;
             }
             if(Time.time<noticeTime){

@@ -42,6 +42,18 @@ namespace Deepwyn
         readonly int[] frontier=new int[512],visited=new int[MineGrid.Size];
         readonly byte[] steps=new byte[MineGrid.Size];
         int stamp;
+        int device;
+        bool pendant;
+        public int Portable {get;private set;}=-1;
+        public bool Carry(int cell,int lamp,bool charm){
+            int next=lamp==0&&!charm||grid.Solid(cell)?-1:cell;
+            if(next==Portable&&device==lamp&&charm==pendant)return false;
+            int before=Portable;Portable=next;device=lamp;pendant=charm;
+            if(next>=0)Refresh(next);
+            if(before>=0&&(next<0||Math.Abs(before%MineGrid.Width-next%MineGrid.Width)>5||
+                Math.Abs(before/MineGrid.Width-next/MineGrid.Width)>5))Refresh(before);
+            return true;
+        }
         static float Ease(float value)
         {
             float t=Math.Max(0,Math.Min(1,value));return t*t*(3-2*t);
@@ -94,7 +106,7 @@ namespace Deepwyn
                     if(range-path>Field[i])Field[i]=(byte)(range-path);
                     ref Incident e=ref Energy[i];
                     if(band==0)e.Warm=Math.Min(1.18f,e.Warm+value*(1-Math.Min(1,e.Warm)*.74f));
-                    else if(band==1)e.Cold=Math.Max(e.Cold,value);
+                    else if(band==1||band==3)e.Cold=Math.Max(e.Cold,value);
                     else e.Green=Math.Max(e.Green,value);
                     if(direct&&radius>0){
                         e.Horizontal-=dx*value/radius;
@@ -113,8 +125,8 @@ namespace Deepwyn
         {
             const int w=MineGrid.Width,h=MineGrid.Height;
             // A broken support can extinguish a lamp in the adjacent cell.
-            int x0=edit<0?0:Math.Max(0,edit%w-11),x1=edit<0?w-1:Math.Min(w-1,edit%w+11);
-            int y0=edit<0?0:Math.Max(0,edit/w-11),y1=edit<0?h-1:Math.Min(h-1,edit/w+11);
+            int x0=edit<0?0:Math.Max(0,edit%w-12),x1=edit<0?w-1:Math.Min(w-1,edit%w+12);
+            int y0=edit<0?0:Math.Max(0,edit/w-12),y1=edit<0?h-1:Math.Min(h-1,edit/w+12);
             for(int y=y0;y<=y1;y++){
                 Array.Clear(Energy,y*w+x0,x1-x0+1);Array.Clear(Field,y*w+x0,x1-x0+1);
                 for(int x=x0;x<=x1;x++){
@@ -124,10 +136,17 @@ namespace Deepwyn
                     Ambient[i]=BaseLight(y)*(1-contacts*.056f)*(1+.06f*zone.Wet-.07f*zone.Mine+.025f*zone.Gems);
                 }
             }
-            for(int y=Math.Max(0,y0-9);y<=Math.Min(h-1,y1+9);y++)
-            for(int x=Math.Max(0,x0-9);x<=Math.Min(w-1,x1+9);x++){
+            for(int y=Math.Max(0,y0-11);y<=Math.Min(h-1,y1+11);y++)
+            for(int x=Math.Max(0,x0-11);x<=Math.Min(w-1,x1+11);x++){
                 int i=y*w+x;
-                if(grid.Torches.ContainsKey(i))Cast(i,0,9,1.06f,x0,y0,x1,y1);
+                if(grid.Torches.ContainsKey(i)){
+                    int id=grid.Reinforced.Contains(i)?90:10;
+                    Cast(i,0,(int)Smithing.Radius(id),Smithing.Brightness(id),x0,y0,x1,y1);
+                }
+                if(i==Portable){
+                    if(device!=0)Cast(i,device==93?3:0,(int)Math.Ceiling(Smithing.Radius(device)),Smithing.Brightness(device),x0,y0,x1,y1);
+                    if(pendant)Cast(i,2,2,.23f,x0,y0,x1,y1);
+                }
                 if(grid.Stone[i]==7){
                     foreach(int dir in MineGrid.Directions){
                         int j=MineGrid.Neighbor(i,dir);

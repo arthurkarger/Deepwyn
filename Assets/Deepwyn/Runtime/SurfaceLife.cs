@@ -14,6 +14,8 @@ namespace Deepwyn
         string phrase,revealed;
         GUIStyle dialogue;
         Vector2 post;
+        int practiceHit=-1;
+        internal void TargetHit(){rock=.7f;View.Impact();voice.PlayOneShot(thud,.55f);depths.Straw(post,1,1);}
 
         void PreparePeople()
         {
@@ -34,14 +36,16 @@ namespace Deepwyn
         }
         void TurnPage()
         {
-            phrase=Voices.Line(speaker,page,depths.Bag);letters=0;revealed="";
+            phrase=Room==2?(page==0?"Reconheci a picareta. Seu pai talhou esse cabo aqui, no banco da janela.":
+                "Traga duas pedras de cobre para cada barra. Vamos pôr o fole pra trabalhar?"):Voices.Line(speaker,page,depths.Bag);letters=0;revealed="";
         }
         void TickPeople(float dt)
         {
             var ui=depths.UI;nearby=-1;
-            if(Inside||passage.Changing||ui.Open)return;
+            if(Inside&&Room!=2||passage.Changing||ui.Open)return;
             var p=Player.Pixel;
-            for(int i=0;i<6;i++){
+            if(Room==2){if(Mathf.Abs(p.x-Town.InteriorX-34)<30)nearby=0;}
+            else for(int i=0;i<6;i++){
                 var s=locals[i];
                 var offset=(Vector2)s.transform.position*P-p;
                 s.enabled=Mathf.Abs(offset.x)<View.size.x*.55f+60;
@@ -56,7 +60,7 @@ namespace Deepwyn
                 input.interact=input.pressed=false;input.axis=0;
             }else if(ui.Advance){
                 if(letters<phrase.Length){letters=phrase.Length;revealed=phrase;}
-                else if(++page==2){ui.Talking=false;speaker=-1;return;}
+                else if(++page==2){ui.Talking=false;speaker=-1;if(Room==2)ui.OpenForge();return;}
                 else TurnPage();
             }
             int before=(int)letters;
@@ -92,15 +96,22 @@ namespace Deepwyn
             var b=Player.Sword;var ui=depths.UI;
             if(Inside||passage.Changing||ui.Open||ui.Talking){b.Clear();return;}
             int dir=Mathf.Abs(input.axis)>.18f?(input.axis>0?1:-1):Player.Facing;
+            b.Held=ui.Held;
+            if(ui.Attack&&b.Form==Style.Bow&&depths.Bag.Count(Smithing.Arrow)==0)ui.Message("Sem flechas · Abra a mochila");
             b.Tick(dt,Player.Grounded,dir,ui.Attack,ui.Dive,ui.Roll,
                 Mathf.Abs(input.axis)>.18f||Mathf.Abs(Player.Speed)>.6f,ui.Dig||ui.Place);
-            if(b.StartSound){voice.pitch=1.16f-b.Force*.09f;voice.PlayOneShot(swish,.45f);}
+            if(b.StartSound||b.Released){
+                if(b.Form==Style.Sword){voice.pitch=1.16f-b.Force*.09f;voice.PlayOneShot(swish,.45f);}
+                else if(b.Form!=Style.Bow||b.Released)depths.Sound(b.Form switch{
+                    Style.Knife=>"knife",Style.Axe=>"chop",Style.Spear=>"thrust",_=>"string"});
+            }
             var dummy=locals[6];
             Vector2 d=post-Player.Pixel;
             dummy.enabled=Mathf.Abs(d.x)<View.size.x*.55f+48;
             if(!dummy.enabled)return;
             rock=Mathf.Max(0,rock-dt*3.4f);
-            if(b.Hit(d.x,d.y)){
+            if(!b.Frozen&&practiceHit!=b.Serial&&b.Hit(d.x,d.y)){
+                practiceHit=b.Serial;
                 rock=.54f+.15f*b.Force;dummy.flipX=b.Face<0;
                 View.Impact();depths.Straw(post+new Vector2(-b.Face*5,b.State==Move.Dive?26:17),b.Face,b.Force);
                 voice.pitch=1.1f-.086f*b.Force;voice.PlayOneShot(thud,.5f+.12f*b.Force);

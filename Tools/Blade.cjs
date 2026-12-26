@@ -72,4 +72,4 @@ function save(){
  p.chain([23,10,26,6,30,5,34,7,35,11,32,14,28,14,26,11,28,9,30,9],'ffcd78',2);
  p.chain([32,4,35,8,37,4],'ffefcc',2);p.line(22,13,24,13,'c0875c');p.line(22,16,29,16,'ffefcc');p.save('DGuard')
 }
-module.exports={register,paint,save}
+module.exports={register,paint,save,rows,tuck}

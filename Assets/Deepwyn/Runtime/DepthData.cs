@@ -9,25 +9,15 @@ namespace Deepwyn
         public readonly string Name, Description, Category;
         public readonly int Resistance, Life, RequiredTool, Reward, Texture, Limit;
         public bool Solid=>Life>0;
-        public ItemInfo(int id,string name,string note,int resistance=0,int life=0)
+        public readonly Grade Rarity;
+        public readonly int Value;
+        public ItemInfo(int id,string name,string note,string category,Grade rarity,int value,int resistance,int life)
         {
-            Name=name; Description=note; Resistance=resistance; Life=life; Texture=id;
-            Category=id==9?"Ferramenta":id==10?"Iluminação":id==8?"Limite":"Recurso";
-            RequiredTool=life>0?9:0; Reward=id>0&&id<8?id:0; Limit=id==9?1:99;
+            Name=name;Description=note;Resistance=resistance;Life=life;Texture=id;Value=value;
+            Category=category;Rarity=rarity;RequiredTool=life<=0||id==8?0:Smithing.Required(id)==0?9:79+Smithing.Required(id);Reward=life>0&&id!=8?id:0;
+            Limit=Smithing.Slot(id)>=0||Smithing.IsPick(id)?1:99;
         }
-        public static readonly ItemInfo[] All={
-            new(0,"Vazio","Arraste um item até aqui."),
-            new(1,"Terra","Solo solto das galerias rasas.",1,1),
-            new(2,"Pedra","Rocha sedimentar do vale.",2,2),
-            new(3,"Carvão","Veio escuro e quebradiço.",2,2),
-            new(4,"Cobre","Metal de reflexos avermelhados.",3,3),
-            new(5,"Ferro","Minério denso de brilho frio.",3,4),
-            new(6,"Ouro","Metal raro das camadas profundas.",4,5),
-            new(7,"Cristal","Fragmento de luz das cavidades.",4,6),
-            new(8,"Rocha matriz","Limite da escavação.",255,255),
-            new(9,"Picareta de ferro","Gasta pelo uso. Recupere na loja da família."),
-            new(10,"Tocha","Fixe sobre pedra ou terra. Toque novamente para retirar.")
-        };
+        public static ItemInfo[] All=>Smithing.Items;
     }
 
     [Serializable] public struct StackSlot
@@ -37,15 +27,15 @@ namespace Deepwyn
         public ItemInfo Info=>ItemInfo.All[id];
     }
 
-    public sealed class Satchel
+    public sealed partial class Satchel
     {
         public const int Pick=9,Torch=10;
-        public readonly StackSlot[] Slots=new StackSlot[20];
+        public readonly StackSlot[] Slots=new StackSlot[60];
         public int Selected;
         public StackSlot Equipped=>Slots[Selected];
         public Satchel(int durability)
         {
-            Slots[0]=new StackSlot(Pick,1,durability); Slots[1]=new StackSlot(Torch,30);
+            Slots[0]=new StackSlot(Pick,1); Slots[1]=new StackSlot(Torch,8);
         }
         public int Count(int type)
         {
@@ -79,7 +69,7 @@ namespace Deepwyn
         }
         public bool Move(int from,int to,bool split=false)
         {
-            if(from==to||from<0||to<0||from>=20||to>=20)return false;
+            if(from==to||from<0||to<0||from>=Slots.Length||to>=Slots.Length)return false;
             var a=Slots[from];var b=Slots[to];
             if(a.id==0||(split&&a.count<2))return false;
             if(b.id!=0&&a.id!=b.id){
@@ -95,13 +85,6 @@ namespace Deepwyn
             if(index>=5)Move(index,Selected);
             else Selected=index;
             return Selected;
-        }
-        public bool Service(int max)
-        {
-            int slot=Locate(Pick);
-            if(slot>=0)Slots[slot].wear=max;
-            int need=Math.Max(0,30-Count(Torch));
-            return Add(Torch,need)==0;
         }
     }
 
@@ -191,31 +174,32 @@ namespace Deepwyn
             foreach(int d in Directions){int j=Neighbor(i,d);if(Solid(j))return j;}
             return -1;
         }
+        public readonly HashSet<int> Reinforced=new();
         public bool SetTorch(int i,Satchel bag)
         {
-            int support=Support(i),slot=bag.Locate(Satchel.Torch);
+            int support=Support(i),slot=bag.Locate(bag.Equipped.id==90||bag.Count(10)==0?90:10);
             if(slot<0||support<0||Torches.ContainsKey(i))return false;
-            Torches.Add(i,support);bag.Take(slot,1);return true;
+            Torches.Add(i,support);if(bag.Slots[slot].id==90)Reinforced.Add(i);bag.Take(slot,1);return true;
         }
         public bool CanHit(int i,Satchel bag,int strength)
         {
             if(!Solid(i)||Stone[i]==8)return false;
             var def=ItemInfo.All[Stone[i]];
-            return def.RequiredTool==bag.Equipped.id&&bag.Equipped.wear>0&&strength>=def.Resistance;
+            return Smithing.IsPick(bag.Equipped.id)&&strength>=def.Resistance&&Smithing.Tier(bag.Equipped.id)>=Smithing.Required(Stone[i]);
         }
         // -1 = miss, 0 = struck, positive = exactly one drop.
         public int Hit(int i,Satchel bag,int power,int strength,Action<int> dislodged)
         {
             if(!CanHit(i,bag,strength)||power<=0)return -1;
             var def=ItemInfo.All[Stone[i]];
-            bag.Slots[bag.Selected].wear--;
+            bag.Strikes++;
             Dirty[Sector(i)]=true;
             if(Damage[i]+power<def.Life){Damage[i]+=(byte)power;return 0;}
             Damage[i]=Stone[i]=0;
             foreach(int d in Directions){
                 int j=Neighbor(i,d);
                 if(Torches.TryGetValue(j,out int support)&&support==i){
-                    Torches.Remove(j);dislodged?.Invoke(j);
+                    Torches.Remove(j);dislodged?.Invoke(j);Reinforced.Remove(j);
                 }
             }
             return def.Reward;

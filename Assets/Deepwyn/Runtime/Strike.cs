@@ -31,7 +31,7 @@ namespace Deepwyn
         }
         public void Illuminate(Color tint)=>view.color=tint;
         public void Hide()=>view.enabled=false;
-        public void Paint(int pose,bool left,Vector2 lip)
+        public void Paint(int pose,bool left,Vector2 lip,int tier)
         {
             if(view.enabled)return;
             System.Array.Clear(pixels,0,pixels.Length);
@@ -40,10 +40,13 @@ namespace Deepwyn
             if(d.sqrMagnitude<.1f)d=Vector2.down;
             Vector2 side=new Vector2(-d.y,d.x),end=lip-d;
             Line(hand-5*d,end,Ink,1);Line(hand-5*d,end,Oak);Line(hand-4*d+side,end+side,Edge);
+            Color32 metal=tier switch{
+                1=>new Color32(220,113,55,255),3=>new Color32(81,89,115,255),
+                4=>new Color32(114,217,197,255),_=>Steel};
             for(int sign=-1;sign<=1;sign+=2){
-                var bend=end+side*(sign*5)-d;var tip=end+side*(sign*8)-4*d;
+                var bend=end+side*(sign*5)-d;var tip=end+side*(sign*(7+tier*.7f))-4*d;
                 Line(end,bend,Ink,1);Line(bend,tip,Ink,1);
-                Line(end,bend,Steel);Line(bend,tip,Steel);Line(end+d,bend+d,Flash);
+                Line(end,bend,metal);Line(bend,tip,metal);Line(end+d,bend+d,Flash);
             }
             Line(hand,hand+d,Edge,1);
             texture.SetPixels32(pixels);texture.Apply(false);view.enabled=true;

@@ -15,16 +15,16 @@ for(const id of ['Explorer','TTrim','DSwing','DBlade','DPeople','DWild','DVeins'
  assert(bevels>100,id+' missing normals')
 }
 const ore=load('DVeins'),mask=load('DFacet'),chips=load('DChip');
-assert.deepEqual([ore.width,ore.height,mask.width,mask.height],[320,80,320,48]);
-for(let k=0;k<5;k++)for(let j=0;j<20;j++){
+assert.deepEqual([ore.width,ore.height,mask.width,mask.height],[320,112,320,80]);
+for(let k=0;k<7;k++)for(let j=0;j<20;j++){
  let shine=0,count=0;
  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
   let u=j*16+x,v=k*16+y,ink=pixel(ore,u,v)&255;
   if(ink)count++;
-  if(k>0&&k<4&&(pixel(mask,u,v-16)&255)){assert(ink,'detached reflection');shine++}
+  if(k>0&&k!==4&&(pixel(mask,u,v-(k>4?32:16))&255)){assert(ink,'detached reflection');shine++}
  }
  assert(count>=28&&count<180,'vein coverage');
- if(k>0&&k<4)assert(shine>0&&shine<15,'facet coverage');
+ if(k>0&&k!==4)assert(shine>0&&shine<15,'facet coverage');
  if(j>=16)continue;
  for(const [bit,x,y] of [[1,8,0],[2,15,7],[4,8,15],[8,0,7]])
   if(j&bit)assert(pixel(ore,j*16+x,k*16+y)&255,'cut vein at seam');
@@ -42,4 +42,4 @@ for(let y=0;y<eyes.height;y++)for(let x=0;x<eyes.width;x++){
  if(pixel(eyes,x,y)&255){assert.equal(pixel(actors,x,y+2048),0xb9f4e1ff);gleams++}
 }
 assert(gleams>100&&gleams<=256);
-console.log('7 normal sheets, 100 veins, 60 facet masks, 4 cracks and 128 eye frames OK');
+console.log('7 normal sheets, 140 veins, 100 facet masks, 4 cracks and 128 eye frames OK');

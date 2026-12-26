@@ -4,11 +4,11 @@ namespace Deepwyn
     public static class Voices
     {
         public const int Post=-1922;
-        public static readonly int[] Places={-2023,-2747,662,1450,-6896,-428};
+        public static readonly int[] Places={-1964,-2747,662,1450,-6896,-428};
         public static readonly string[] Names={"Bento · ferreiro","Mira · comerciante","Anselmo · pescador",
             "Antero · explorador","Teodoro · historiador","Viajante do vau"};
         static readonly string[][] Lines={
-            new[]{"Deixe a lâmina voltar ao ombro. O terceiro golpe é o que solta a palha.",
+            new[]{"Se trouxe minério, entre pela porta à esquerda. A gente conversa junto à bigorna.",
                 "Meu pai ouvia o ferro antes de vê-lo. Dizia que a pedra cantava mais fino."},
             new[]{"As casas ficaram longe umas das outras porque cada família guardou um pedaço de mata.",
                 "Até o inverno passado ainda chegavam cestos de cobre pela ponte."},

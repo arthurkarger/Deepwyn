@@ -28,7 +28,7 @@ function aligned(id, suffix) {
 const houses = town.objects.filter(e=>/^THouse\d+$/.test(e.id));
 assert.equal(houses.length,12);
 assert.equal(new Set(houses.map(e=>e.id)).size,12);
-assert.equal(town.rooms.length,2);
+assert.equal(town.rooms.length,3);
 for (const room of town.rooms) {
   const facade = town.objects.find(e=>e.id===room.facade && e.x===room.x && e.kind==='facade');
   assert(facade,room.label+' missing facade');

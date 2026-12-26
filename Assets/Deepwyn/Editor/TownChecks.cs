@@ -14,7 +14,7 @@ namespace Deepwyn.Editor
         public static void Run(Town city,Valley map)
         {
             city.Join(map);
-            Require(city.rooms.Length==2,"room count");
+            Require(city.rooms.Length==3,"room count");
             for(int i=1;i<map.ground.Length;i++)
                 Require(map.ground[i].x>map.ground[i-1].x,"ground order");
             var lane=ValleyScene.BuildLane(map);
@@ -35,7 +35,7 @@ namespace Deepwyn.Editor
                 foreach(var e in city.objects){
                     if(e.kind!="facade")continue;
                     Floor(e.x,map.Height(e.x));
-                    if(e.id!="THome"&&e.id!="TOutfit")
+                    if(e.id!="THome"&&e.id!="TOutfit"&&e.id!="TForge")
                         Require(city.Near(new Vector2(e.x,map.Height(e.x)),map)<0,"decorative door "+e.id);
                 }
                 Floor(-286,8);
@@ -67,7 +67,7 @@ namespace Deepwyn.Editor
                     var action=Controls.ActionRect(area);
                     Require(area.Contains(action.min)&&area.Contains(action.max)&&action.xMax<area.xMax-area.height*.46f,"touch overlap");
                 }
-                Debug.Log($"Deepwyn: {samples} floor contacts, both walls, two door round trips and 3 safe areas OK.");
+                Debug.Log($"Deepwyn: {samples} floor contacts, both walls, three door round trips and 3 safe areas OK.");
             }finally{Object.DestroyImmediate(lane);Object.DestroyImmediate(room);}
         }
     }

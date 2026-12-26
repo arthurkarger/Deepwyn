@@ -1,7 +1,7 @@
 using UnityEngine;
 namespace Deepwyn
 {
-    public sealed class Explorer : MonoBehaviour
+    public sealed partial class Explorer : MonoBehaviour
     {
         const float P=16;
         Rigidbody2D body;
@@ -62,7 +62,7 @@ namespace Deepwyn
             }
             view=new GameObject("Pose").AddComponent<SpriteRenderer>();
             view.transform.SetParent(transform,false); view.sharedMaterial=material; view.sortingOrder=18;
-            contact=new Strike(view.transform,material);
+            contact=new Strike(view.transform,material);Clothes(material);
             embroidery=new GameObject("Seams").AddComponent<SpriteRenderer>();
             embroidery.transform.SetParent(view.transform,false);embroidery.sharedMaterial=material;embroidery.sortingOrder=19;
             shadow=new GameObject("Contact").AddComponent<SpriteRenderer>();
@@ -97,11 +97,11 @@ namespace Deepwyn
                 grace=cfg.coyote;
                 if(!was&&v.y<1)landTime=.145f;
             } else grace-=dt;
-            float target=input.axis*(input.run?cfg.run:cfg.walk);
+            float target=input.axis*(input.run?cfg.run:cfg.walk)*(1+(Sword.Gear?.Haste??0)*.01f);
             float rate=Mathf.Abs(target)<.02f?cfg.brake:cfg.acceleration;
             v.x=Mathf.MoveTowards(v.x,target,dt*rate*(grounded?1:cfg.steering));
             if(Sword.Frozen){body.linearVelocity=Vector2.zero;return;}
-            if(Sword.Busy&&(grounded||Sword.State==Move.Dodge||Sword.State==Move.Hurt))v.x=Sword.Speed;
+            if(Sword.Busy&&(grounded||Sword.State==Move.Dodge||Sword.State==Move.Hurt))v.x=Sword.Speed+(Sword.Strike&&Sword.Form==Style.Knife?target*.62f:0);
             if(Sword.State==Move.Dive&&!grounded&&Sword.Frame>=2)v.y=Mathf.Min(-13,v.y);
             if(queued>0 && grace>0 && (!Sword.Busy||Sword.Strike&&Sword.Frame>=5)){
                 Sword.Clear();
@@ -113,7 +113,7 @@ namespace Deepwyn
         }
         internal void Illuminate(Color tint)
         {
-            view.color*=tint;embroidery.color=tint;contact.Illuminate(tint);
+            view.color*=tint;embroidery.color=tint;contact.Illuminate(tint);Layer();
         }
         public void Animate(float dt)
         {
@@ -128,7 +128,7 @@ namespace Deepwyn
                 view.sprite=bladeFrames[(int)Sword.State*8+Sword.Frame];
                 face=Sword.Face;view.flipX=face<0;lastX=pos.x;turnTime=landTime=0;return;
             }
-            if(Swing>=0&&Swing%8==4)contact.Paint(Swing/8,SwingLeft,Lip-pos);
+            if(Swing>=0&&Swing%8==4)contact.Paint(Swing/8,SwingLeft,Lip-pos,Mathf.Max(0,Smithing.Tier(Sword.Gear.Equipped.id)));
             else contact.Hide();
             if(Swing>=0){view.sprite=swings[Swing];view.flipX=SwingLeft;face=SwingLeft?-1:1;lastX=pos.x;return;}
             if(Mathf.Abs(input.axis)>.2f&&input.axis*face<0){face=-face;turnTime=.135f;}
@@ -147,8 +147,8 @@ namespace Deepwyn
             } else if(mode==0||mode==4)frame%=cycle.count;
             else frame=Mathf.Min(cycle.count-1,frame);
             lastX=pos.x;
-            view.sprite=frames[mode][frame];embroidery.sprite=trim[mode][frame];view.flipX=embroidery.flipX=face<0;
+            exposure=mode*12+frame;view.sprite=frames[mode][frame];embroidery.sprite=trim[mode][frame];view.flipX=embroidery.flipX=face<0;
         }
-        void OnDestroy(){contact?.Dispose();if(capsule)Destroy(capsule.sharedMaterial);if(shadow)Destroy(shadow.gameObject);}
+        void OnDestroy(){ClearOutfit();contact?.Dispose();if(capsule)Destroy(capsule.sharedMaterial);if(shadow)Destroy(shadow.gameObject);}
     }
 }

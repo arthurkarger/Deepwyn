@@ -47,7 +47,7 @@ namespace Deepwyn.Editor
                 string file=Path.Combine(dir,"test.sav");
                 var map=CaveWorld.Open(file,2,out int first);
                 var points=Landmark.Place(map,true);
-                var bag=new Satchel(480);
+                var bag=new Satchel(480);bag.Slots[0]=new StackSlot(83,1);
                 var save=new ExpeditionSave(file);
                 save.Save(map,bag);
                 int digs=0;
@@ -64,7 +64,7 @@ namespace Deepwyn.Editor
                 var restored=new Satchel(480);
                 Check(first==2&&first==reopened&&old.Length==points.Length,"seed changed");
                 Check(new ExpeditionSave(file).Load(back,restored)&&back.Stone.SequenceEqual(map.Stone)
-                    &&bag.Equipped.wear==restored.Equipped.wear,"journal drift");
+                    &&bag.Equipped.id==restored.Equipped.id,"journal drift");
                 for(int k=0;k<old.Length;k++)
                     Check(old[k].Cell==points[k].Cell&&old[k].Supported(back)==points[k].Supported(map),"resurrected prop");
                 File.Move(file+".world",file+".missing");

@@ -6,7 +6,7 @@ using static Deepwyn.MineGrid;
 
 namespace Deepwyn
 {
-    public sealed class Expedition
+    public sealed partial class Expedition
     {
         public bool SoftFloor{
             get{var p=player.Pixel;int i=Cell(p.x,p.y-2);return i>=0&&grid.Stone[i]==1;}
@@ -37,7 +37,7 @@ namespace Deepwyn
         public Expedition(ValleyScene scene,Controls control,Transform outside,Material lit,Material flat,Light2D point,Atmosphere atmosphere,Soundscape audio)
         {
             world=scene;player=scene.Player;cfg=world.Settings;fx=atmosphere;
-            Bag=new Satchel(cfg.maxDurability);fall=Dislodge;
+            Bag=new Satchel(cfg.maxDurability);player.Sword.Gear=Bag;fall=Dislodge;
             // Chunk deltas require the same base map that was present on the first visit.
             string folder=Application.persistentDataPath;
 #if DEEPWYN_VISUAL_CHECK && !UNITY_EDITOR
@@ -60,18 +60,21 @@ namespace Deepwyn
                 Debug.Log("Deepwyn • cave seed "+seed);
             }
             var sites=Landmark.Place(grid,!legacy&&!handmade);
+            patches=Find.Salvage(grid,sites);Plant(outside,lit);
             var dens=Nest.Populate(grid,sites,seed);
             save=new ExpeditionSave(journal);
             loaded=save.Load(grid,Bag);
+            if(!loaded){Bag.Add(Smithing.Wood,3);Bag.Add(Smithing.Fibre,3);Bag.Add(2,2);Bag.Add(3,1);}
+            Smithing.Deposit(grid,seed);
             fx.BindRock(grid);
-            terrain=new MineTerrain(scene,grid,outside,lit,flat,point,sites);
+            terrain=new MineTerrain(scene,grid,outside,lit,flat,point,sites,Bag);
             items=new LooseItems(this,scene,flat);
             Fauna=new Encounters(scene,grid,terrain,audio,items,outside,lit,flat,chips,dens,save);
             UI=new SatchelHud(this,scene,Bag,control.mobile);
             var events=new GameObject("Stone echoes");events.transform.SetParent(scene.transform,false);
             source=events.AddComponent<AudioSource>();source.playOnAwake=false;
             air=new CavernAir(this,scene,grid,outside,flat,chips,source);
-            foreach(var clip in new[]{"earth","strike","metal","chime","crumble","gather","kindle","satchel","shift","snap","seep","slip","coke","cupric","fissure","golden","tinkle"})
+            foreach(var clip in new[]{"knife","chop","thrust","string","anvil","earth","strike","metal","chime","crumble","gather","kindle","satchel","shift","snap","seep","slip","coke","cupric","fissure","golden","tinkle"})
                 sounds[clip]=Resources.Load<AudioClip>("Deepwyn/Audio/"+clip);
             for(int j=0;j<flecks.Length;j++){
                 var s=flecks[j]=new GameObject("Splinter").AddComponent<SpriteRenderer>();
@@ -108,8 +111,8 @@ namespace Deepwyn
         public void Service()
         {
             if(world.Room!=1)return;
-            bool ok=Bag.Service(cfg.maxDurability);
-            Sound("metal");UI.Message(ok?"Picareta restaurada · Tochas repostas":"Picareta restaurada · Mochila cheia");
+            bool ok=Bag.Add(10,Mathf.Max(0,8-Bag.Count(10)))==0;
+            Sound("metal");UI.Message(ok?"Tochas repostas":"Mochila cheia");
             Flush();
         }
         public void Return()
@@ -125,20 +128,21 @@ namespace Deepwyn
         public void Discard(int index)
         {
             var stack=Bag.Slots[index];
-            if(stack.id==0||stack.id==Satchel.Pick)return;
+            if(stack.id==0||stack.id==Satchel.Pick||stack.id==Smithing.Heirloom)return;
             Drop(stack.id,player.Pixel+Vector2.up*15,stack.count,true);Bag.Take(index,stack.count);Sound("shift");
         }
         void Drop(int type,Vector2 position,int n=1,bool tossed=false)
         {
             items.Spawn(new LooseItem{id=type,x=position.x,y=position.y,count=n,room=world.Room},tossed);
         }
-        void Dislodge(int i){terrain.Fire(i);Drop(Satchel.Torch,MineTerrain.Pixel(i));}
+        void Dislodge(int i){terrain.Fire(i);Drop(grid.Reinforced.Remove(i)?90:10,MineTerrain.Pixel(i));}
         bool Reach(int i)=>grid.Reach(player.Pixel.x,player.Pixel.y+14,i,cfg.reach);
         void Place(int i)
         {
             if(i<0||!Reach(i))return;
             if(grid.Torches.Remove(i)){
-                if(Bag.Add(Satchel.Torch,1)!=0)Drop(Satchel.Torch,MineTerrain.Pixel(i));
+                int kind=grid.Reinforced.Remove(i)?90:10;
+                if(Bag.Add(kind,1)!=0)Drop(kind,MineTerrain.Pixel(i));
                 Sound("gather");
             }else{
                 if(grid.Solid(i)){
@@ -165,11 +169,11 @@ namespace Deepwyn
             var dustColor=id switch{
                 1=>new Color(1,.68f,.46f),3=>new Color(.32f,.29f,.39f),4=>new Color(1,.57f,.32f),
                 5=>new Color(.84f,.79f,.72f),6=>new Color(1,.79f,.35f),7=>new Color(.39f,.91f,1),_=>Color.white};
-            if(id>=4&&id<=6)terrain.Glint(i);
+            if(id>=4&&id<=6||id==11||id==12)terrain.Glint(i);
             for(int j=0;j<3+(int)cfg.quality+bonus;j++){
                 int k=cursor++%flecks.Length;
                 var f=flecks[k];f.enabled=true;bool spark=id>=4&&j%3==0,dust=j%3==1;
-                f.sprite=chips[spark?(id==7?9:id==5?8:7):dust?10:id-1];f.transform.position=pos/16;
+                f.sprite=chips[spark?(id==7?9:id==5?8:7):dust?10:id==11?4:id==12?6:id-1];f.transform.position=pos/16;
                 f.color=dust?dustColor:spark?Color.Lerp(dustColor,Color.white,.48f):Color.white;
                 f.transform.localScale=Vector3.one*(dust?.94f:Random.Range(.42f,.78f));
                 speed[k]=new Vector2(Random.Range(-2.2f,2.2f),Random.Range(.8f,3.4f))*(spark?1.7f:1);
@@ -194,15 +198,16 @@ namespace Deepwyn
             player.Lip=core+toward*(7.7f/Mathf.Max(1,Mathf.Max(Mathf.Abs(toward.x),Mathf.Abs(toward.y))));
             if(!Reach(target))return;
             int id=grid.Stone[target];
-            int reward=grid.Hit(target,Bag,cfg.power,cfg.strength,fall);
+            int reward=grid.Hit(target,Bag,Smithing.Power(Bag.Equipped.id),cfg.strength,fall);
             if(reward<0)return;
-            Sound(id switch{1=>"earth",2=>"strike",3=>"coke",4=>"cupric",5=>"metal",6=>"golden",_=>"chime"});
+            Sound(id switch{1=>"earth",2=>"strike",3=>"coke",4=>"cupric",5 or 11=>"metal",6 or 12=>"golden",_=>"chime"});
             if(reward==0&&grid.Damage[target]>1)Sound("fissure");
             pause=reward==0?.016f:.029f;world.View.Impact();Splinters(id,target,reward!=0);
             if(reward!=0){
+                refresh=0;Survey();
                 terrain.Changed(target,true);Drop(reward,MineTerrain.Pixel(target));Sound(id>=4?"tinkle":"crumble");
             }else terrain.Damage(target);
-            if(Bag.Equipped.wear==0){Sound("snap");UI.Message("Picareta quebrada · Reponha na loja");}
+
 #if UNITY_ANDROID && !UNITY_EDITOR
             if(cfg.haptics&&reward!=0)Handheld.Vibrate();
 #endif
@@ -224,6 +229,8 @@ namespace Deepwyn
         void Cancel(){player.Swing=target=-1;timer=0;struck=false;}
         public void Tick(float dt,bool changing)
         {
+            if(!changing&&!UI.Open&&!UI.Talking&&!Fauna.Down)save.Journey+=dt;
+            Survey();
             Fauna.Step(dt,changing||UI.Open||UI.Talking);
             if(Fauna.Down){
                 Cancel();terrain.Mark(-1,false);player.Locked=true;
@@ -237,13 +244,16 @@ namespace Deepwyn
             }
             int aim=target>=0&&!struck?target:AimCell();
             bool close=Reach(aim);
-            bool placing=UI.Place||Bag.Equipped.id==Satchel.Torch;
+            bool placing=UI.Place||Smithing.Torch(Bag.Equipped.id);
             terrain.Mark(aim,close&&(placing?grid.Support(aim)>=0||grid.Solid(aim):grid.CanHit(aim,Bag,cfg.strength)));
             if(UI.Place&&target<0){Place(aim);return;}
-            if(target>=0&&Bag.Equipped.id!=Satchel.Pick)Cancel();
+            if(target>=0&&!Smithing.IsPick(Bag.Equipped.id))Cancel();
+            if(target<0&&UI.Dig&&close&&grid.Solid(aim)&&Smithing.IsPick(Bag.Equipped.id)&&
+                Smithing.Tier(Bag.Equipped.id)<Smithing.Required(grid.Stone[aim]))
+                UI.Message("Exige "+ItemInfo.All[79+Smithing.Required(grid.Stone[aim])].Name);
             if(target<0&&UI.Dig&&close&&grid.CanHit(aim,Bag,cfg.strength)){
                 target=aim;timer=pause=0;struck=false;
-                period=cfg.swingPeriod*(grid.Stone[aim]<=2?.74f:grid.Stone[aim]<=4?.86f:1);
+                period=cfg.swingPeriod*Smithing.MiningTime(Bag.Equipped.id)*(grid.Stone[aim]<=2?.74f:grid.Stone[aim]<=4?.86f:1);
                 var dir=MineTerrain.Pixel(aim)-player.Pixel-Vector2.up*14;
                 player.SwingLeft=dir.x<0;
                 float angle=Mathf.Atan2(dir.y,Mathf.Abs(dir.x))*Mathf.Rad2Deg;

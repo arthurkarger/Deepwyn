@@ -6,7 +6,7 @@ namespace Deepwyn
 {
     // A den retains its small model as sectors sleep. Renderers, motes and
     // positional voices are bounded pools, independent of the number of dens.
-    public sealed class Encounters
+    public sealed partial class Encounters
     {
         sealed class Den
         {
@@ -36,6 +36,7 @@ namespace Deepwyn
             Transform parent,Material lit,Material flat,Sprite[] flecks,Nest[] nests,ExpeditionSave journal)
         {
             world=scene;grid=g;terrain=map;audio=sound;drops=items;save=journal;
+            PrepareArrows(parent,lit);
             Hero.Health=save.Health;Hero.Shelter(1.6f);
             foreach(var n in nests){
                 if(save.Wounds.TryGetValue(n.Key,out int hp)&&hp==0)continue;
@@ -104,6 +105,7 @@ namespace Deepwyn
             if(pause||Down)return;
             Hero.Tick(dt);
             if((search-=dt)<=0){search=.16f;Wake(pos);}
+            Shoot(dt,player);
             if(world.Inside||pos.x<Left-40)return;
             var sword=player.Sword;
             // Hit the nearest valid body. A strike consumes its contact once.
@@ -113,13 +115,14 @@ namespace Deepwyn
                     if(den==null)continue;
                     var a=den.Actor;float x=a.X-pos.x,y=a.Y-pos.y;
                     float score=x*x+y*y;
+                    if(sword.Sweep){
+                        if(a.Hit(grid,sword,pos.x,pos.y,Random.Range(0,100)))Record(a);
+                        continue;
+                    }
                     if(score>=best||!a.Alive||!sword.InArc(x,y,a.Spec.Half,0,a.BodyHeight)||!a.Visible(grid,pos.x,pos.y))continue;
                     chosen=a;best=score;
                 }
-                if(chosen!=null&&chosen.Hit(grid,sword,pos.x,pos.y)){
-                    world.View.Impact();save.Wounds[chosen.Nest.Key]=chosen.Health;
-                    if(!chosen.Alive) drops.Spawn(new LooseItem{id=chosen.Spec.Reward,count=1,x=chosen.X,y=chosen.Y+5,room=-1});
-                }
+                if(chosen!=null&&chosen.Hit(grid,sword,pos.x,pos.y,Random.Range(0,100)))Record(chosen);
             }
             for(int i=0;i<active.Length;i++){
                 var a=active[i]?.Actor;if(a==null)continue;

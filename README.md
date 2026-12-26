@@ -1,8 +1,18 @@
-# Deepwyn 0.6.0 · Light in the Darkness
+# Deepwyn 0.7.0 · Steel & Stone
 
-[Compilar Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) · [Luz e mineração na 0.6.0](Docs/Light/) · [Criaturas e capturas da 0.5.0](Docs/Creatures/) · [Geologia da 0.4.1](Docs/Underground.md)
+[Compilar Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) · [Ferraria e equipamentos](Docs/Steel/) · [Luz e mineração na 0.6.0](Docs/Light/) · [Criaturas e capturas da 0.5.0](Docs/Creatures/) · [Geologia da 0.4.1](Docs/Underground.md)
 
 O fluxo do Unity 6000.0.62f1 gera o artefato **Deepwyn-Android-ARM64** após uma compilação bem-sucedida. Extraia **Deepwyn.apk** do ZIP.
+
+## Primeira visita à ferraria
+
+1. Saia da casa dos pais e siga à direita até a caverna. Extraia **6 minérios de cobre** com a picareta antiga. Guarde uma madeira.
+2. Abra a bolsa com **Tab** ou toque no ícone da mochila. Em **Criar**, converta uma madeira em duas madeiras preparadas.
+3. De volta à vila, caminhe para a esquerda da casa dos pais. Passe pela loja da família e procure a placa da bigorna perto do boneco de treino.
+4. Entre com **E** ou **Entrar**. Aproxime-se de Bento à direita e avance a conversa até abrir a ferraria. Em **Fundição**, faça três lingotes de cobre. Em **Ferramentas**, fabrique a picareta de cobre.
+5. Coloque a nova ferramenta na barra. Agora é possível minerar ferro. Com uma picareta de ferro, procure prata e ouro. Combine ferro e carvão na ferraria para obter aço. A picareta de aço permite extrair mithril.
+
+A mochila tem três páginas de 20 espaços. Selecione uma peça e use **Equipar**. **Traje** mostra os atributos e permite retirar uma peça. Misture conjuntos livremente ou vista quatro peças do mesmo material para receber o bônus. Para usar o arco, leve flechas e segure **J** ou o botão de ataque. Solte para disparar.
 
 ## Luz nas galerias
 
@@ -14,7 +24,7 @@ Coloque uma tocha com o botão direito ou use o botão de tocha no celular. Para
 
 As primeiras criaturas aparecem depois da entrada da mina. Observe a postura antes de se aproximar. O slime se achata antes de saltar, o mineiro levanta a picareta e o golem recua os braços. O contato por si só é seguro. Ataque com **J** ou com o botão da espada e esquive com **K** ou com a espiral.
 
-Os cinco corações representam 100 pontos de vida. Uma criatura derrotada deixa uma unidade de um recurso existente. Se o protagonista morrer, ele retorna à entrada com a mochila intacta, vida cheia e dois segundos de proteção. O jogo guarda a vida do protagonista e as feridas e derrotas das criaturas. Uma criatura derrotada permanece ausente naquela partida.
+Os cinco corações representam 100 pontos de vida. Uma criatura derrotada deixa materiais que podem ser aproveitados na ferraria. Se o protagonista morrer, ele retorna à entrada com a mochila intacta, vida cheia e dois segundos de proteção. O jogo guarda a vida do protagonista e as feridas e derrotas das criaturas. Uma criatura derrotada permanece ausente naquela partida.
 
 ## Subterrâneo
 
@@ -41,7 +51,7 @@ Bento trabalha na forja, Mira fica na loja de suprimentos e Teodoro guarda os re
 
 ## Primeira expedição
 
-Siga para a direita da casa dos pais. Cruze o portão e a ponte, passe pelo lago e pela floresta e continue além da antiga gruta de cristais. A área escavável começa depois da última tocha fixa. A mochila inicial contém a picareta da família e 30 tochas.
+Siga para a direita da casa dos pais. Cruze o portão e a ponte, passe pelo lago e pela floresta e continue além da antiga gruta de cristais. A área escavável começa depois da última tocha fixa. Você começa com a picareta antiga e a espada desgastada da família, oito tochas, três madeiras, três fibras, duas pedras e um carvão.
 
 | Ação | PC | Android |
 | --- | --- | --- |
@@ -53,7 +63,7 @@ Siga para a direita da casa dos pais. Cruze o portão e a ponte, passe pelo lago
 | Trocar pilhas | Arraste com o mouse | Arraste com o dedo |
 | Dividir | Selecione a pilha, escolha Dividir e toque no destino | Mesmo procedimento |
 
-Para soltar uma pilha, confirme **Descartar**. Afaste-se antes de voltar para recolhê-la. A picareta quebrada permanece na mochila. Se ficar preso, use **Voltar à entrada** na mochila. Na cidade, entre na loja à esquerda da casa dos pais e use **Repor kit** para recuperar a picareta e completar as tochas até 30. Não há custos, receitas ou energia.
+Para soltar uma pilha, confirme **Descartar**. Afaste-se antes de voltar para recolhê-la. Se ficar preso, use **Voltar à entrada** na mochila. Na cidade, entre na loja à esquerda da casa dos pais e use **Repor tochas** para completar as tochas simples até oito.
 
 O jogo salva a cada 15 segundos, ao pausar e ao encerrar normalmente. Os arquivos ficam em **Application.persistentDataPath**. Partidas com **Deepwyn-3.sav** ou **Deepwyn-035.sav** usam os mapas originais e recebem a nova arte. Os registros anteriores mantêm os blocos minerados, itens, posição e tochas.
 
@@ -63,7 +73,7 @@ Partidas novas usam **Deepwyn-Rebirth.sav** e **Deepwyn-Rebirth.sav.world**. Gua
 
 A partida começa na porta da casa dos pais. À esquerda, procure a placa com uma espada sobre a vitrine da loja da família. A rua sobe até a praça do mercado, o poço, a igreja e o bairro dos artesãos. À direita, o portão leva à ponte de madeira e ao vale da versão 0.1.0, com a casa antiga, o lago, a floresta e a gruta.
 
-Somente a casa dos pais e a loja de equipamentos têm interiores. Aproxime-se da porta no nível da rua e toque em **Entrar** ou pressione **E**. Dentro, use **Sair** ou **E** de qualquer ponto do cômodo. A transição devolve o protagonista à mesma porta. Os outros imóveis são cenográficos. A loja ainda não vende itens.
+A casa dos pais, a loja de equipamentos e a ferraria têm interiores. Aproxime-se da porta no nível da rua e toque em **Entrar** ou pressione **E**. Para sair da ferraria, afaste-se de Bento e use **Sair** ou **E**. Nos outros interiores use o mesmo comando. A transição devolve o protagonista à mesma porta. Os outros imóveis são cenográficos. A loja ainda não vende itens.
 
 ## Abrir no Unity
 

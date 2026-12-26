@@ -21,7 +21,7 @@ namespace Deepwyn.Editor
                 }
                 Check(!grid.Solid(cur+dir)&&!grid.Solid(cur+dir-Width)&&grid.Solid(cur+dir+Width),"clearance");
             }
-            Check(bag.Equipped.wear==224,"one charge per strike");
+            Check(bag.Strikes==256,"one effective hit");
             for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
                 if(dx==0&&dy==0)continue;
                 for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)grid.Stone[start+y*Width+x]=0;
@@ -45,7 +45,8 @@ namespace Deepwyn.Editor
             var grid=new MineGrid(map);
             var bag=new Satchel(480);
             Check(!grid.Solid(Index(0,9))&&Y(Index(0,10))+8==-28,"entrance seam");
-            Check(grid.Hit(0,bag,1,255,null)==-1&&grid.Hit(-1,bag,1,4,null)==-1&&bag.Equipped.wear==480,"bedrock");
+            Check(grid.Hit(0,bag,1,255,null)==-1&&grid.Hit(-1,bag,1,4,null)==-1&&bag.Strikes==0,"bedrock");
+            bag.Slots[0]=new StackSlot(83,1);
             for(int id=1;id<=7;id++){
                 int i=Array.IndexOf(grid.Stone,(byte)id);
                 Check(i>=0,"missing material "+id);
@@ -80,7 +81,7 @@ namespace Deepwyn.Editor
             grid.Stone[center-Width]=2;
             Check(grid.Guide(X(center),feet,0,1,48)==center-Width,"dig up");
             int a=Index(31,45);grid.Stone[a]=0;grid.Stone[a+Width]=2;
-            Check(grid.SetTorch(a,bag)&&!grid.SetTorch(a,bag)&&bag.Count(10)==29,"double placement");
+            Check(grid.SetTorch(a,bag)&&!grid.SetTorch(a,bag)&&bag.Count(10)==7,"double placement");
             Check(grid.Torches.Remove(a)&&bag.Add(10,1)==0&&grid.SetTorch(a,bag),"recover");
             int fallen=0;
             grid.Hit(a+Width,bag,3,4,i=>fallen++);
@@ -93,14 +94,14 @@ namespace Deepwyn.Editor
             Check(light.Field[a+1]>=9,"open wall");
             grid.Stone[a+1]=2;grid.Stone[a+2]=1;
             Check(!grid.Reach(X(a),Y(a),a+2,48),"through solid");
-            bag.Slots[0].wear=1;
-            Check(grid.Hit(a+1,bag,1,4,null)==0&&grid.Hit(a+1,bag,1,4,null)<0&&bag.Equipped.id==9,"broken pick");
-            Check(bag.Service(480)&&bag.Equipped.wear==480&&bag.Count(10)==30,"service");
+            bag.Slots[0]=new StackSlot(9,1);
+            Check(grid.Hit(a+1,bag,1,4,null)==0&&bag.Equipped.id==9,"inherited pick");
+
             var inventory=new Satchel(10);
             Check(inventory.Add(1,100)==0&&inventory.Slots[2].count==99&&inventory.Slots[3].count==1,"stack");
             Check(inventory.Move(2,4,true)&&inventory.Slots[4].count==49&&inventory.Count(1)==100,"split");
             Check(inventory.Move(4,3)&&inventory.Move(0,3)&&inventory.Locate(9)==3&&inventory.Count(1)==100,"swap");
-            Check(inventory.Add(2,16*99)==0&&inventory.Add(7,1)==1&&inventory.Count(7)==0,"full");
+            Check(inventory.Add(2,56*99)==0&&inventory.Add(7,1)==1&&inventory.Count(7)==0,"full");
             string name=Path.Combine(Path.GetTempPath(),"Deepwyn-"+Guid.NewGuid().ToString("N")+".sav");
             try{
                 var save=new ExpeditionSave(name){X=X(a),Y=Y(a)};
@@ -116,11 +117,11 @@ namespace Deepwyn.Editor
                 var restored=new MineGrid(map);var other=new Satchel(1);
                 var reload=new ExpeditionSave(name);
                 Check(reload.Load(restored,other)&&reload.X==X(a)&&reload.Y==Y(a),"save");
-                Check(reload.Loose.Count==1&&reload.Loose[0].count==4&&other.Selected==3&&other.Slots[0].wear==479,"inventory restore");
+                Check(reload.Loose.Count==1&&reload.Loose[0].count==4&&other.Selected==3&&other.Slots[0].id==9,"inventory restore");
                 Check(restored.Torches[a]==a+Width&&restored.Damage[a+1]==1&&!restored.Solid(a+2),"terrain restore");
                 for(int i=0;i<Size;i++)Check(grid.Stone[i]==restored.Stone[i]&&grid.Damage[i]==restored.Damage[i],"regrowth");
             }finally{if(File.Exists(name))File.Delete(name);}
-            UnityEngine.Debug.Log("Deepwyn: 8 directions, 7 resources, durability, inventory, torches, lighting and incremental save OK.");
+            UnityEngine.Debug.Log("Deepwyn: 8 directions, 7 original resources, tools, inventory, torches, lighting and incremental save OK.");
         }
     }
 }
