@@ -62,6 +62,12 @@ namespace Deepwyn
                         s.sprite=site.Tarn?tarn[frame]:kind<21?atlas[kind*4+frame]:relief[kind-21];
                         float a=Mathf.Clamp01((sight-1)*.15f);
                         s.color=far?new Color(.77f,.8f,.9f,.7f*a):new Color(1,1,1,a);
+                        if(site.Kind==Relic.Pool||site.Kind==Relic.Falls){
+                            var e=light.Energy[i];
+                            float ripple=.90f+.10f*Mathf.Sin(clock*3.7f+i);
+                            s.color=new Color(1,1,1,a)*Color.Lerp(Color.white,new Color(1.6f,.94f,.56f),
+                                Mathf.Clamp01(e.Warm*ripple/(1+e.Cold)));
+                        }
                         // A puddle catches the current pose at the walkable lip, without a second camera.
                         int bank=site.Tarn?59:23;
                         if(site.Kind==Relic.Pool&&Mathf.Abs(player.x-x)<bank&&Mathf.Abs(player.y-y)<5){
@@ -74,7 +80,7 @@ namespace Deepwyn
                             reflection.sprite=actor.CurrentPose;reflection.flipX=actor.LookingLeft;
                             reflection.enabled=true;
                             reflection.transform.position=new Vector3(Mathf.Round(player.x)+(frame==1?1:0),y+(site.Tarn?11:6),0)/16;
-                            reflection.color=new Color(.53f,.79f,.88f,.55f*Mathf.Clamp01((bank-Mathf.Abs(player.x-x))*.16f));
+                            reflection.color=s.color*new Color(.53f,.79f,.88f,.55f*Mathf.Clamp01((bank-Mathf.Abs(player.x-x))*.16f));
                         }
                         if(site.Shines&&sight>9&&!grid.Torches.ContainsKey(i)){
                             float d=(MineTerrain.Pixel(i)-player).sqrMagnitude;

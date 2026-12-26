@@ -158,14 +158,19 @@ namespace Deepwyn
             }
             terrain.Fire(i);terrain.Changed(i,false);
         }
-        void Splinters(int id,int i)
+        void Splinters(int id,int i,bool broken)
         {
             var pos=player.Lip;fx.Impact(pos.x,pos.y);
-            for(int j=0;j<3+(int)cfg.quality;j++){
+            int bonus=broken?ItemInfo.All[id].Resistance:0;
+            var dustColor=id switch{
+                1=>new Color(1,.68f,.46f),3=>new Color(.32f,.29f,.39f),4=>new Color(1,.57f,.32f),
+                5=>new Color(.84f,.79f,.72f),6=>new Color(1,.79f,.35f),7=>new Color(.39f,.91f,1),_=>Color.white};
+            if(id>=4&&id<=6)terrain.Glint(i);
+            for(int j=0;j<3+(int)cfg.quality+bonus;j++){
                 int k=cursor++%flecks.Length;
                 var f=flecks[k];f.enabled=true;bool spark=id>=4&&j%3==0,dust=j%3==1;
                 f.sprite=chips[spark?(id==7?9:id==5?8:7):dust?10:id-1];f.transform.position=pos/16;
-                f.color=dust?(id==1?new Color(1,.63f,.48f):id==3?new Color(.3f,.27f,.34f):Color.white):Color.white;
+                f.color=dust?dustColor:spark?Color.Lerp(dustColor,Color.white,.48f):Color.white;
                 f.transform.localScale=Vector3.one*(dust?.94f:Random.Range(.42f,.78f));
                 speed[k]=new Vector2(Random.Range(-2.2f,2.2f),Random.Range(.8f,3.4f))*(spark?1.7f:1);
                 life[k]=Random.Range(.14f,.32f);
@@ -193,7 +198,7 @@ namespace Deepwyn
             if(reward<0)return;
             Sound(id switch{1=>"earth",2=>"strike",3=>"coke",4=>"cupric",5=>"metal",6=>"golden",_=>"chime"});
             if(reward==0&&grid.Damage[target]>1)Sound("fissure");
-            pause=reward==0?.016f:.029f;world.View.Impact();Splinters(id,target);
+            pause=reward==0?.016f:.029f;world.View.Impact();Splinters(id,target,reward!=0);
             if(reward!=0){
                 terrain.Changed(target,true);Drop(reward,MineTerrain.Pixel(target));Sound(id>=4?"tinkle":"crumble");
             }else terrain.Damage(target);
@@ -256,6 +261,7 @@ namespace Deepwyn
         {
             air.Tick(Time.deltaTime);
             if(!world.Inside)terrain.Tick(world.View.center,world.View.size,age,fx);
+            player.Illuminate(world.Inside?Color.white:terrain.Tint(player.Pixel.x,player.Pixel.y+14));
             Fauna.Render(UI.Open?0:Time.deltaTime);
             if(!UI.Open)items.Tick(Time.deltaTime);
             for(int k=0;k<flecks.Length;k++)if(life[k]>0){

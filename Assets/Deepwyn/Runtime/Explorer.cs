@@ -111,6 +111,10 @@ namespace Deepwyn
             else v.y=Mathf.Max(-23,v.y-dt*cfg.gravity*(v.y<0?1.38f:input.hold?1:2.5f));
             queued-=dt;body.linearVelocity=v;
         }
+        internal void Illuminate(Color tint)
+        {
+            view.color*=tint;embroidery.color=tint;contact.Illuminate(tint);
+        }
         public void Animate(float dt)
         {
             view.color=HurtFlash>.63f?new Color(1.5f,.59f,.5f):HurtFlash>.02f&&HurtFlash<.63f&&(int)(HurtFlash*17)%2==0?new Color(1,1,1,.62f):Color.white;

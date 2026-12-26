@@ -170,7 +170,14 @@ namespace Deepwyn
         }
         bool AimArea(Vector2 p)
         {
-            if(p.y>safe.yMax-safe.height*.29f)return false;
+            if(p.y>safe.yMax-safe.height*.29f){
+                // At bedrock the camera stops descending before the player.
+                // Keep both thumb zones free but accept a reachable torch target
+                // beside the player's boots in the middle of the screen.
+                var delta=ScreenToWorld(p)-world.Player.Pixel-Vector2.up*14;
+                return bag.Equipped.id==Satchel.Torch&&Mathf.Abs(p.x-safe.center.x)<safe.width*.18f
+                    &&delta.sqrMagnitude<=world.Settings.reach*world.Settings.reach;
+            }
             return p.x>safe.center.x||Mathf.Abs(ScreenToWorld(p).x-world.Player.Pixel.x)<82;
         }
         public bool Consumes(Vector2 screen)

@@ -76,10 +76,13 @@ namespace Deepwyn
             Screen.orientation=ScreenOrientation.LandscapeLeft;
             Map=JsonUtility.FromJson<Valley>(Resources.Load<TextAsset>(Root+"Valley").text);
             input=gameObject.AddComponent<Controls>();input.mobile=Application.isMobilePlatform||Settings.showControls;
+#if DEEPWYN_VISUAL_CHECK && !UNITY_EDITOR
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-light-touch")>=0)input.mobile=true;
+#endif
             input.option=Options;PrepareTown();
             Terrain();
             Player=new GameObject("Explorer").AddComponent<Explorer>();
-            Player.transform.position=new Vector3(City.rooms[0].door/P,(Map.Height(City.rooms[0].door)+1)/P,0);Player.Init(Settings,input,Map,flat);
+            Player.transform.position=new Vector3(City.rooms[0].door/P,(Map.Height(City.rooms[0].door)+1)/P,0);Player.Init(Settings,input,Map,lit);
             View=gameObject.AddComponent<Viewport>();View.Init(Settings);View.ChangeRoom(false,Player.Pixel);
             stars=Paint("Stars",-111,flat);sun=Paint("Sun",-106,flat);moon=Paint("Moon",-106,flat);
             corona=Paint("Halo",-107,flat);corona.transform.localScale=Vector3.one*1.65f;

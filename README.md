@@ -1,8 +1,14 @@
-# Deepwyn 0.5.0 · Creatures of the Depths
+# Deepwyn 0.6.0 · Light in the Darkness
 
-[Compilar Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) · [Criaturas e capturas da 0.5.0](Docs/Creatures/) · [Geologia da 0.4.1](Docs/Underground.md)
+[Compilar Android ARM64](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-deepwyn.yml) · [Luz e mineração na 0.6.0](Docs/Light/) · [Criaturas e capturas da 0.5.0](Docs/Creatures/) · [Geologia da 0.4.1](Docs/Underground.md)
 
 O fluxo do Unity 6000.0.62f1 gera o artefato **Deepwyn-Android-ARM64** após uma compilação bem-sucedida. Extraia **Deepwyn.apk** do ZIP.
+
+## Luz nas galerias
+
+A luz do dia se perde aos poucos na entrada. Leve tochas ao descer. Perto do fundo, o protagonista não tem uma luz própria. Cristais expostos e colônias de fungos iluminam apenas as rochas mais próximas. Observe o veio à luz da chama para reconhecer o material antes de começar a escavar.
+
+Coloque uma tocha com o botão direito ou use o botão de tocha no celular. Para escolher o ponto exato, toque no segundo espaço da barra inicial e depois na borda da rocha. Retire a tocha com o mesmo comando. As tochas continuam sem combustível e podem ser repostas na loja.
 
 ## Criaturas das profundezas
 

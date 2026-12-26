@@ -29,6 +29,7 @@ namespace Deepwyn
                     if((uint)(x+u)<112&&(uint)(y+v)<112)pixels[x+u+(y+v)*112]=c;
             }
         }
+        public void Illuminate(Color tint)=>view.color=tint;
         public void Hide()=>view.enabled=false;
         public void Paint(int pose,bool left,Vector2 lip)
         {

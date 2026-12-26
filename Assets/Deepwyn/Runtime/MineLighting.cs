@@ -8,10 +8,163 @@ namespace Deepwyn
     public sealed class MineLighting
     {
         public readonly byte[] Field=new byte[MineGrid.Size];
-        readonly byte[] work=new byte[MineGrid.Size];
         readonly Queue<int> queue=new(2048);
         readonly MineGrid grid;
-        public MineLighting(MineGrid model){grid=model;Refresh(-1);}
+        public MineLighting(MineGrid model,Landmark[] sites=null)
+        {
+            grid=model;
+            if(sites!=null)foreach(var site in sites)if(site.Shines)luminous[site.Cell]=site;
+            Refresh(-1);
+        }
+        // A cell carries irradiance in three spectral bands and the incident
+        // direction for metal facets. Sight is a visibility limit, never a lamp.
+        public struct Incident
+        {
+            public float Warm,Cold,Green,Horizontal,Vertical;
+            public float Total=>Warm+Cold+Green;
+            public float Specular(float nx,float ny)
+            {
+                float d=Math.Max(0,Horizontal*nx+Vertical*ny);
+                return Math.Min(1,d*d*1.4f);
+            }
+            public static Incident Mix(Incident a,Incident b,float t)=>new Incident{
+                Warm=a.Warm+t*(b.Warm-a.Warm),Cold=a.Cold+t*(b.Cold-a.Cold),
+                Green=a.Green+t*(b.Green-a.Green),Horizontal=a.Horizontal+t*(b.Horizontal-a.Horizontal),
+                Vertical=a.Vertical+t*(b.Vertical-a.Vertical)};
+        }
+        public readonly Incident[] Energy=new Incident[MineGrid.Size];
+        // Only the cutaway rock can receive this penumbra. It never becomes
+        // an emitter, changes sight, or contributes to characters behind a wall.
+        public readonly Incident[] Bedding=new Incident[MineGrid.Size];
+        readonly Incident[] bounce=new Incident[MineGrid.Size],scatter=new Incident[MineGrid.Size];
+        public readonly float[] Ambient=new float[MineGrid.Size];
+        readonly Dictionary<int,Landmark> luminous=new();
+        readonly int[] frontier=new int[512],visited=new int[MineGrid.Size];
+        readonly byte[] steps=new byte[MineGrid.Size];
+        int stamp;
+        static float Ease(float value)
+        {
+            float t=Math.Max(0,Math.Min(1,value));return t*t*(3-2*t);
+        }
+        public static float BaseLight(float row)
+        {
+            // Below the mouth, relative to the daylight reference.
+            return .15f-.08f*Ease((row-12)/23)-.05f*Ease((row-35)/27)-.015f*Ease((row-62)/22);
+        }
+        public float Sky(int i,float day)
+        {
+            int x=i%MineGrid.Width,y=i/MineGrid.Width;
+            float mouth=(1-Ease(x/15f))*(1-Ease((y-12)/11f));
+            return Ambient[i]+mouth*(.045f+.155f*day);
+        }
+        public Incident Sample(float px,float py)
+        {
+            float u=(px-MineGrid.Left)/16-.5f,v=(MineGrid.Top-py)/16-.5f;
+            int x=(int)Math.Floor(u),y=(int)Math.Floor(v);
+            int home=MineGrid.Cell(px,py);
+            if(home<0)return default;
+            // Do not borrow a lit wall's front surface on its far side.
+            Incident At(int col,int row){
+                int i=MineGrid.Index(col,row);
+                if(i<0||grid.Solid(i)||col!=home%MineGrid.Width&&row!=home/MineGrid.Width&&
+                    grid.Solid(MineGrid.Index(col,home/MineGrid.Width))&&grid.Solid(MineGrid.Index(home%MineGrid.Width,row)))
+                    return Energy[home];
+                return Energy[i];
+            }
+            return Incident.Mix(Incident.Mix(At(x,y),At(x+1,y),u-x),
+                Incident.Mix(At(x,y+1),At(x+1,y+1),u-x),v-y);
+        }
+        // Short-range direct rays plus a faint bounce around corners. Each
+        // source only visits its own footprint. A wall ends the flood.
+        void Cast(int source,int band,int reach,float power,int x0,int y0,int x1,int y1)
+        {
+            int tail=1;frontier[0]=source;steps[source]=0;
+            if(++stamp==int.MaxValue){Array.Clear(visited,0,visited.Length);stamp=1;}
+            visited[source]=stamp;
+            for(int h=0;h<tail;h++){
+                int i=frontier[h],col=i%MineGrid.Width,row=i/MineGrid.Width;
+                int dx=col-source%MineGrid.Width,dy=row-source/MineGrid.Width;
+                int path=steps[i];
+                if(col>=x0&&col<=x1&&row>=y0&&row<=y1){
+                    float radius=(float)Math.Sqrt(dx*dx+dy*dy);
+                    bool direct=path<=1||grid.Reach(MineGrid.X(source),MineGrid.Y(source),i,reach*16+1);
+                    float d=direct?radius*.84f+path*.16f:path;
+                    float value=power*(1-Ease(d/(band==1?Math.Min(4,reach)+.25f:reach+.25f)))*(direct?1:.085f);
+                    int range=band==0?10:band==1?7:3;
+                    if(range-path>Field[i])Field[i]=(byte)(range-path);
+                    ref Incident e=ref Energy[i];
+                    if(band==0)e.Warm=Math.Min(1.18f,e.Warm+value*(1-Math.Min(1,e.Warm)*.74f));
+                    else if(band==1)e.Cold=Math.Max(e.Cold,value);
+                    else e.Green=Math.Max(e.Green,value);
+                    if(direct&&radius>0){
+                        e.Horizontal-=dx*value/radius;
+                        e.Vertical+=dy*value/radius;
+                    }
+                }
+                if(path>=reach||i!=source&&grid.Solid(i))continue;
+                foreach(int dir in MineGrid.Directions){
+                    int j=MineGrid.Neighbor(i,dir);
+                    if(j<0||visited[j]==stamp)continue;
+                    visited[j]=stamp;steps[j]=(byte)(path+1);frontier[tail++]=j;
+                }
+            }
+        }
+        void Illuminate(int edit)
+        {
+            const int w=MineGrid.Width,h=MineGrid.Height;
+            // A broken support can extinguish a lamp in the adjacent cell.
+            int x0=edit<0?0:Math.Max(0,edit%w-11),x1=edit<0?w-1:Math.Min(w-1,edit%w+11);
+            int y0=edit<0?0:Math.Max(0,edit/w-11),y1=edit<0?h-1:Math.Min(h-1,edit/w+11);
+            for(int y=y0;y<=y1;y++){
+                Array.Clear(Energy,y*w+x0,x1-x0+1);Array.Clear(Field,y*w+x0,x1-x0+1);
+                for(int x=x0;x<=x1;x++){
+                    int i=y*w+x,contacts=0;
+                    foreach(int dir in MineGrid.Directions)if(grid.Solid(MineGrid.Neighbor(i,dir)))contacts++;
+                    var zone=new Regions(x,y);
+                    Ambient[i]=BaseLight(y)*(1-contacts*.056f)*(1+.06f*zone.Wet-.07f*zone.Mine+.025f*zone.Gems);
+                }
+            }
+            for(int y=Math.Max(0,y0-9);y<=Math.Min(h-1,y1+9);y++)
+            for(int x=Math.Max(0,x0-9);x<=Math.Min(w-1,x1+9);x++){
+                int i=y*w+x;
+                if(grid.Torches.ContainsKey(i))Cast(i,0,9,1.06f,x0,y0,x1,y1);
+                if(grid.Stone[i]==7){
+                    foreach(int dir in MineGrid.Directions){
+                        int j=MineGrid.Neighbor(i,dir);
+                        if(j<0||grid.Solid(j))continue;
+                        Cast(i,1,6,.52f,x0,y0,x1,y1);break;
+                    }
+                }else if(luminous.TryGetValue(i,out var mark)&&mark.Supported(grid)){
+                    bool living=mark.Kind==Relic.Grove||mark.Kind==Relic.Cap;
+                    Cast(i,living?2:1,3,living?.27f:.36f,x0,y0,x1,y1);
+                }
+            }
+            // Three Jacobi passes on solid cells only. Shrink the work rectangle
+            // at each pass to keep its halo outside the affected output.
+            const int spread=3;
+            for(int n=1;n<=spread;n++){
+                int pad=spread*2-n;
+                // Intermediate passes extend into the halo. Never overwrite
+                // neighbouring sectors with an unfinished first pass.
+                var from=n==1?Energy:n==2?bounce:scatter;
+                var into=n==1?bounce:n==2?scatter:Bedding;
+                for(int y=Math.Max(0,y0-pad);y<=Math.Min(h-1,y1+pad);y++)
+                for(int x=Math.Max(0,x0-pad);x<=Math.Min(w-1,x1+pad);x++){
+                    int i=y*w+x;
+                    if(!grid.Solid(i)){into[i]=default;continue;}
+                    var face=Energy[i];
+                    foreach(int dir in MineGrid.Directions){
+                        int other=MineGrid.Neighbor(i,dir);
+                        if(!grid.Solid(other))continue;
+                        var d=from[other];
+                        face.Warm=Math.Max(face.Warm,.49f*d.Warm);
+                        face.Cold=Math.Max(face.Cold,.49f*d.Cold);
+                        face.Green=Math.Max(face.Green,.49f*d.Green);
+                    }
+                    into[i]=face;
+                }
+            }
+        }
         // Visibility travels through air only. Opaque faces receive a value but never
         // pass it on. Revisit this bounded area only on a cell change or a new opening.
         public readonly byte[] Sight=new byte[MineGrid.Size];
@@ -73,34 +226,6 @@ namespace Deepwyn
             }
             return r;
         }
-        public void Refresh(int edit)
-        {
-            int cx=edit%MineGrid.Width,cy=edit/MineGrid.Width;
-            int radius=edit<0?MineGrid.Width:20;
-            int left=Math.Max(0,cx-radius),right=Math.Min(MineGrid.Width-1,cx+radius);
-            int up=Math.Max(0,cy-radius),down=Math.Min(MineGrid.Height-1,cy+radius);
-            for(int y=up;y<=down;y++)for(int x=left;x<=right;x++){
-                int i=MineGrid.Index(x,y);
-                work[i]=(byte)(grid.Torches.ContainsKey(i)?10:grid.Stone[i]==7?7:x==0&&grid.Stone[i]==0?9:0);
-                if(work[i]!=0)queue.Enqueue(i);
-            }
-            while(queue.Count>0){
-                int i=queue.Dequeue();
-                if(grid.Solid(i)&&grid.Stone[i]!=7)continue;
-                foreach(int dir in MineGrid.Directions){
-                    int j=MineGrid.Neighbor(i,dir);
-                    if(j<0||j%MineGrid.Width<left||j%MineGrid.Width>right||j/MineGrid.Width<up||j/MineGrid.Width>down)continue;
-                    // A crystal emits its own light, but cannot relay a stronger torch through rock.
-                    int level=(grid.Solid(i)?7:work[i])-1;
-                    if(level<=work[j])continue;
-                    work[j]=(byte)level;queue.Enqueue(j);
-                }
-            }
-            int d=edit<0?radius:10;
-            for(int y=Math.Max(up,cy-d);y<=Math.Min(down,cy+d);y++){
-                int a=Math.Max(left,cx-d),b=Math.Min(right,cx+d);
-                Array.Copy(work,MineGrid.Index(a,y),Field,MineGrid.Index(a,y),b-a+1);
-            }
-        }
+        public void Refresh(int edit)=>Illuminate(edit);
     }
 }

@@ -27,12 +27,14 @@ namespace Deepwyn
             var keyboard=InputSystem.AddDevice<Keyboard>();
             keyboard.MakeCurrent();
             void KeyPress(params Key[] keys)=>InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));
+            bool touch=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-light-touch")>=0;
+            bool lighting=touch||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-light")>=0;
             bool gallery=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-dw-creatures")>=0;
             IEnumerator Snap(string name,int wait=6)
             {
                 for(int k=0;k<wait;k++)yield return null;
                 yield return new WaitForEndOfFrame();
-                var shot=gallery?View.CaptureValley():ScreenCapture.CaptureScreenshotAsTexture();
+                var shot=gallery||lighting?View.CaptureValley():ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine("Frames",name+".png"),shot.EncodeToPNG());
                 Destroy(shot);
                 Debug.Log("Deepwyn: captured "+name+" at "+Player.Pixel+" in room "+Room);
@@ -46,6 +48,83 @@ namespace Deepwyn
             yield return new WaitForSeconds(.4f);
             RainOverride=0;Hour=.43f;
             // Opt-in gallery. Isolated QA map, regular sector activation and actors.
+            if(lighting){
+                Time.captureDeltaTime=.05f;
+                depths.Fauna.Hero.Shelter(90);
+                var pointer=InputSystem.AddDevice<Mouse>();pointer.MakeCurrent();
+                void Press(int index,int button){
+                    var delta=MineTerrain.Pixel(index)-View.center;
+                    var state=new MouseState{position=new Vector2(Screen.width,Screen.height)*.5f+delta*(Screen.height/View.size.y)};
+                    if(button>=0)state=state.WithButton((MouseButton)button);
+                    InputSystem.QueueStateEvent(pointer,state);
+                }
+                IEnumerator Stand(int x,float y){
+                    var pos=new Vector2(x,y+.6f);
+                    depths.PrepareFrame(pos);Player.Warp(pos,false);View.ChangeRoom(false,pos);
+                    Physics2D.SyncTransforms();for(int k=0;k<8;k++)yield return null;
+                }
+                yield return Stand(600,Map.Height(600));yield return Snap("Valley");
+                KeyPress(Key.D);yield return new WaitForSeconds(.35f);KeyPress();
+                if(Player.Pixel.x<=601)Debug.LogError("Failed surface walk");
+                if(touch){
+                    var screen=InputSystem.AddDevice<Touchscreen>();screen.MakeCurrent();
+                    void Finger(int id,Vector2 pos,UnityEngine.InputSystem.TouchPhase phase)=>
+                        InputSystem.QueueStateEvent(screen,new TouchState{touchId=id,position=pos,phase=phase});
+                    IEnumerator Tap(int id,Vector2 pos){
+                        Finger(id,pos,UnityEngine.InputSystem.TouchPhase.Began);
+                        yield return null;yield return null;
+                        Finger(id,pos,UnityEngine.InputSystem.TouchPhase.Ended);
+                        yield return null;yield return null;
+                    }
+                    yield return Stand(2696,-1356);
+                    float bar=Mathf.Clamp(Screen.safeArea.height*.081f,30,94);
+                    Vector2 Tool(int n)=>new Vector2(Screen.safeArea.center.x+(n-2)*bar,
+                        Screen.safeArea.yMax-Screen.safeArea.height*.019f-bar*.5f);
+                    Vector2 Point(int i)=>new Vector2(Screen.width,Screen.height)*.5f+
+                        (MineTerrain.Pixel(i)-View.center)*(Screen.height/View.size.y);
+                    yield return Tap(1,Tool(1));
+                    int count=depths.Bag.Count(Satchel.Torch);
+                    yield return Tap(2,Point(14757));
+                    yield return Snap("Touch");
+                    if(depths.Bag.Count(Satchel.Torch)!=count-1)Debug.LogError("Failed torch tap");
+                    yield return Tap(3,Tool(0));
+                    int durability=depths.Bag.Equipped.wear;
+                    Finger(4,Point(14598),UnityEngine.InputSystem.TouchPhase.Began);
+                    yield return new WaitForSeconds(.94f);
+                    Finger(4,Point(14598),UnityEngine.InputSystem.TouchPhase.Ended);
+                    yield return null;yield return null;
+                    if(depths.Bag.Equipped.wear>=durability)Debug.LogError("Failed dig tap");
+                    Debug.Log("Deepwyn: touch torches "+count+" -> "+depths.Bag.Count(Satchel.Torch)+
+                        " wear "+durability+" -> "+depths.Bag.Equipped.wear);
+                    InputSystem.RemoveDevice(screen);InputSystem.RemoveDevice(pointer);InputSystem.RemoveDevice(keyboard);
+                    Application.Quit();yield break;
+                }
+                yield return Stand(2040,Map.Height(2040));yield return Snap("Threshold");
+                foreach(var site in new[]{
+                    ("Gold",2696,-1356,14757),("Copper",2520,-652,7707),("Iron",2456,-988,11063),
+                    ("Coal",4296,-380,5098),("Crystal",2648,-1212,13315)}){
+                    yield return Stand(site.Item2,site.Item3);
+                    yield return Snap(site.Item1+"Before");
+                    int before=depths.Bag.Count(Satchel.Torch);
+                    Press(site.Item4,1);yield return null;yield return null;Press(site.Item4,-1);
+                    yield return Snap(site.Item1+"After");
+                    if(depths.Bag.Count(Satchel.Torch)!=before-1)Debug.LogError("Missed torch "+site.Item1);
+                    if(site.Item1!="Gold")continue;
+                    int wear=depths.Bag.Equipped.wear;
+                    const int ore=14598;
+                    Press(ore,0);
+                    bool recorded=false;
+                    for(int f=0;f<90&&wear-depths.Bag.Equipped.wear<5;f++){
+                        yield return null;
+                        if(!recorded&&wear-depths.Bag.Equipped.wear==2){recorded=true;yield return Snap("Fracture",0);}
+                    }
+                    Press(ore,-1);yield return Snap("Mined",4);
+                    if(wear-depths.Bag.Equipped.wear<5||Physics2D.OverlapPoint(MineTerrain.Pixel(ore)/16,1<<8))
+                        Debug.LogError("Gold excavation or collider failed");
+                }
+                InputSystem.RemoveDevice(pointer);InputSystem.RemoveDevice(keyboard);
+                Application.Quit();yield break;
+            }
             if(gallery){
                 Time.captureDeltaTime=.05f;Hour=.46f;
                 foreach(var mark in new[]{

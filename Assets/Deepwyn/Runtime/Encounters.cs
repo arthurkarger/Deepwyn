@@ -16,9 +16,10 @@ namespace Deepwyn
         }
         readonly List<Den>[] sectors=new List<Den>[Size/256];
         readonly Den[] active=new Den[8];
-        readonly SpriteRenderer[] views=new SpriteRenderer[8],dust=new SpriteRenderer[24];
+        readonly SpriteRenderer[] eyes=new SpriteRenderer[8],views=new SpriteRenderer[8],dust=new SpriteRenderer[24];
         readonly Vector2[] motion=new Vector2[24],position=new Vector2[24];
         readonly float[] life=new float[24];
+        readonly Sprite[] gleams=MineTerrain.Frames("DEyes",128);
         readonly Sprite[] art=MineTerrain.Frames("DWild",640);
         readonly Texture2D gauge=Resources.Load<Texture2D>("Deepwyn/Art/DLife");
         readonly ValleyScene world;
@@ -45,7 +46,7 @@ namespace Deepwyn
                 var s=new GameObject(label).AddComponent<SpriteRenderer>();
                 s.transform.SetParent(parent,false);s.sharedMaterial=material;s.sortingOrder=order;s.enabled=false;return s;
             }
-            for(int i=0;i<views.Length;i++)views[i]=Make("Cave dweller",lit,5);
+            for(int i=0;i<views.Length;i++){views[i]=Make("Cave dweller",lit,5);eyes[i]=Make("Mineral eyes",flat,24);}
             for(int i=0;i<dust.Length;i++){dust[i]=Make("Spores and chips",flat,21);dust[i].sprite=flecks[i%flecks.Length];}
         }
         // Only consider the streamed neighbourhood. Never create an actor over a
@@ -144,7 +145,7 @@ namespace Deepwyn
             world.Player.HurtFlash=flash;flash=Mathf.Max(0,flash-dt);
             var p=world.Player.Pixel;
             for(int i=0;i<views.Length;i++){
-                var v=views[i];var a=active[i]?.Actor;
+                var v=views[i];var a=active[i]?.Actor;eyes[i].enabled=false;
                 if(a==null||a.Finished||world.Inside||p.x<Left-40){v.enabled=false;continue;}
                 int cell=Cell(a.X,a.Y+a.BodyHeight*.5f);
                 float level=terrain.Visibility(cell);
@@ -154,6 +155,12 @@ namespace Deepwyn
                 v.transform.position=new Vector3(Mathf.Round(a.X),Mathf.Round(a.Y),0)/16;
                 v.color=a.Flash?new Color(1.8f,1.46f,1.17f,level):
                     new Color(1,1,1,level*(a.Alive?1:Mathf.Clamp01((8-a.Frame)*.25f)));
+                v.color*=terrain.Tint(a.X,a.Y+a.BodyHeight*.5f);
+                if(a.Alive&&a.Type>=Kind.Scout&&cell>=0&&a.Visible(grid,p.x,p.y)){
+                    var s=eyes[i];s.enabled=true;s.sprite=gleams[a.Art-512];
+                    s.transform.position=v.transform.position;s.flipX=v.flipX;
+                    s.color=new Color(1,1,1,level*.16f*terrain.Darkness(cell));
+                }
             }
             for(int i=0;i<dust.Length;i++)if(life[i]>0){
                 var s=dust[i];life[i]-=dt;
